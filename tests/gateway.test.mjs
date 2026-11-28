@@ -52,7 +52,7 @@ test('An already deleted remote session can still be forgotten locally',async()=
 
 test('Connect restarts a saved QR session whose engine is no longer loaded',async()=>{
   let started=false;
-  const h=harness(async(route,options)=>{
+  const h=harness(async(route)=>{
     if(route.endsWith('/start')){started=true;return {body:{}}}
     if(route.endsWith('/qr'))return {body:{qrCode:'data:image/png;base64,test'}};
     return {body:{status:'qr_ready',engineLoaded:started}};

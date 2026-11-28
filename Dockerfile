@@ -1,6 +1,5 @@
 FROM node:22-bookworm-slim
 ENV NODE_ENV=production \
-    PUPPETEER_SKIP_DOWNLOAD=true \
     INVOICE_CHROME_PATH=/usr/bin/chromium \
     INVOICE_CHROME_NO_SANDBOX=true \
     HOST=0.0.0.0

@@ -42,6 +42,8 @@ export async function invoicePdf(invoice) {
     const page = await browser.newPage();
     const qr=invoice.upi?await QRCode.toDataURL(invoice.upi,{width:180,margin:2}):'';
     await page.setContent(`<!doctype html><html lang="en"><meta charset="utf-8"><title>Invoice</title><style>body{margin:0;background:#fff}${styles}.invoice-sheet{border:0;box-shadow:none;max-width:none;padding:0}</style><article class="invoice-sheet">${invoiceMarkup(invoice,{qrUrl:qr,logoUrl:invoiceLogo})}</article></html>`,{waitUntil:'networkidle0'});
+    // This callback runs inside Chromium, where document is available.
+    // eslint-disable-next-line no-undef
     await page.evaluate(()=>document.fonts.ready);
     return Buffer.from(await page.pdf({ format: 'A4', printBackground: true, margin: { top: '12mm', right: '14mm', bottom: '12mm', left: '14mm' } }));
   } finally {

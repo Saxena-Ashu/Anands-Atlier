@@ -5,7 +5,7 @@ import {connectMongoStorage} from './mongo-storage.mjs';
 
 // JSON is an explicit development/test option. Production never silently falls
 // back to Render's temporary filesystem if Atlas is unavailable.
-export const storageType=process.env.STORAGE_DRIVER||'mongodb';
+const storageType=process.env.STORAGE_DRIVER||'mongodb';
 if(!['mongodb','json'].includes(storageType))throw Error('STORAGE_DRIVER must be mongodb or json');
 if(storageType==='json'&&process.env.NODE_ENV==='production')throw Error('Production requires MongoDB storage');
 const dir=path.resolve(process.env.DATA_DIR||'data'),file=path.join(dir,'atelier.json');

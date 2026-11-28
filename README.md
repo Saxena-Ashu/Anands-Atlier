@@ -34,7 +34,7 @@ Render supplies `PORT`; the container binds to `0.0.0.0`. Health checks use `/ap
 
 Run **one backend instance**. Workspace state and authenticated sessions are held in memory; atomic MongoDB transactions protect persistence, and a revision check rejects writes from a second active backend. Login is required again after a restart. MongoDB failure stops successful writes; the app does not fall back to a temporary local file.
 
-For continuous business use choose an always-on Render plan. WhatsApp requires a reachable OpenWA gateway; the Windows-only local gateway installer is not used on Render. See [OpenWA gateway setup](docs/openwa-gateway.md).
+For continuous business use choose an always-on Render plan. WhatsApp requires a reachable OpenWA gateway; local runtime provisioning is optional and is not used on Render. See [OpenWA gateway setup](docs/openwa-gateway.md).
 
 ### 3. Vercel frontend
 
@@ -92,6 +92,10 @@ HTTP tests use temporary JSON databases with explicit test fixtures and do not c
 - `server/`: HTTP API, access controls, MongoDB persistence, PDFs and WhatsApp integration.
 - `tests/`: validation and isolated workflow tests.
 - `public/brand/`: the supplied Anand’s Atelier logo.
+
+## WhatsApp integration
+
+The application uses `server/whatsapp/gateway.mjs` with the external gateway configured through `OPENWA_GATEWAY_URL` and `OPENWA_GATEWAY_KEY`. Optional local provisioning lives in `server/whatsapp/provision.mjs`. The old direct browser worker, its smoke checks and its package dependency have been removed. Invoice PDFs still use `puppeteer-core` with installed Chromium.
 
 ## Generated and private folders
 

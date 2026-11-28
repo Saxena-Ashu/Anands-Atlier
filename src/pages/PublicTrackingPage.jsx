@@ -38,7 +38,7 @@ const pageStyles=`
 @media(min-width:1021px) and (max-height:760px){
  .tracking-public.has-result{padding:16px 24px}
  .tracking-public.has-result>.brand{margin-bottom:18px}
- .tracking-public.has-result>.brand .sun{width:62px;height:36px;margin-bottom:8px}
+
  .tracking-public.has-result .tracking-lookup{padding:20px}
  .tracking-public.has-result .tracking-lookup h1{font-size:26px;margin-bottom:20px}
  .tracking-public.has-result .journey-summary{padding:20px}

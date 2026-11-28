@@ -15,7 +15,7 @@ html body .feedback-dismiss{align-self:flex-start;display:grid;place-items:cente
 @media(prefers-reduced-motion:reduce){.feedback-toast,.feedback-symbol,.feedback-check,.feedback-ray{animation:none!important}}
 html body .error,html body .error *,html body .registered-phone-error{color:#b63730!important}
 `;
-export function FeedbackIcon({type='success'}){
+function FeedbackIcon({type='success'}){
  return <svg className="feedback-icon" viewBox="0 0 80 80" aria-hidden="true" focusable="false">{type==='error'?<><circle cx="40" cy="40" r="29" fill="#f7ddda"/><g className="feedback-ray" fill="#c33e35">{[[18,9,2],[41,4,2.5],[63,12,2],[74,31,2],[72,55,2.5],[59,71,2],[34,76,2],[12,63,2.5],[5,40,2]].map(([cx,cy,r],i)=><circle key={i} cx={cx} cy={cy} r={r}/>)}</g><g className="feedback-symbol"><circle cx="40" cy="40" r="20" fill="#c33e35"/><path d="m33 33 14 14m0-14L33 47" fill="none" stroke="#fff" strokeWidth="5" strokeLinecap="round"/></g></>:<><g className="feedback-ray" stroke="#58bf87" strokeWidth="3.5">{[0,45,90,135,180,225,270,315].map(angle=><path key={angle} d="M40 3v6" transform={`rotate(${angle} 40 40)`}/>)}</g><g className="feedback-symbol"><path d="m40 13 9-2 7 7 9 3 2 10 5 9-5 9-2 10-9 3-7 7-9-2-9 2-7-7-9-3-2-10-5-9 5-9 2-10 9-3 7-7z" fill="#58bf87" stroke="#58bf87" strokeWidth="3" strokeLinejoin="round"/><path className="feedback-check" d="m27 40 9 9 18-19" fill="none" stroke="#fff" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round"/></g></>}</svg>;
 }
 export function FeedbackMessage({type='error',children}){

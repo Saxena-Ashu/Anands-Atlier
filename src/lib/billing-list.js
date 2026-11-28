@@ -1,6 +1,6 @@
 import {indiaDate} from '../../shared/quotation.mjs';
 export const paymentState=order=>Math.round((order.amount-order.paid)*100)<=0?'settled':Math.round(order.paid*100)>0?'partial':'unpaid';
-export const billDate=order=>{const value=order.invoice?.issuedAt;return value&&Number.isFinite(Date.parse(value))?indiaDate(new Date(value)):''};
+const billDate=order=>{const value=order.invoice?.issuedAt;return value&&Number.isFinite(Date.parse(value))?indiaDate(new Date(value)):''};
 export function filterBills(orders,filters={},now=new Date()){
  const today=indiaDate(now),next=new Date(today+'T12:00:00Z');next.setUTCDate(next.getUTCDate()+7);const week=next.toISOString().slice(0,10);
  const rows=orders.filter(order=>{

@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 const fail=(message,status=400)=>{throw Object.assign(Error(message),{status})};
-export const paymentMethods=['Cash','UPI','Bank transfer','Card','Other'];
+const paymentMethods=['Cash','UPI','Bank transfer','Card','Other'];
 export function receiveCustomerPayment(order,body,user){
  if(!['Owner','Cashier'].includes(user.role)||(user.role!=='Owner'&&order.store!==user.store))fail('Payment access denied',403);
  if(!order.invoice)fail('Generate the final bill before receiving payment',409);
