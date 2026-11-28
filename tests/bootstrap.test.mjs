@@ -14,6 +14,11 @@ test('Fresh workspace, store lifecycle, offers and offline recovery',async t=>{
  try{
   await ready;cookie=(await call('login',{id:'e1',pin:process.env.OWNER_PIN||'admin123'},'')).cookie;
   await t.test('Only the owner exists on a fresh installation',async()=>{const {data}=await call('data');assert.equal(data.employees.length,1);assert.equal(data.employees[0].role,'Owner');assert.equal(data.stores.length,0);assert.equal(data.orders.length,0)});
+  await t.test('Vite login reaches authentication while foreign browser origins are rejected',async()=>{
+   for(const [origin,status] of [['http://localhost:5173',401],['http://127.0.0.1:5173',401],['https://untrusted.example',403]]){
+    const response=await fetch('http://127.0.0.1:3110/api/login',{method:'POST',headers:{'Content-Type':'application/json',Origin:origin},body:JSON.stringify({username:'missing-test-user',password:'invalid'})});assert.equal(response.status,status);
+   }
+  });
   let store;
   await t.test('Create and edit a store with bank and UPI configuration',async()=>{
    const details={name:'QA Store',address:'Test address',phone:'+919999999998',gstTreatment:'unregistered',upiId:'qa@bank',accountName:'QA Account',accountNumber:'0000000000',bankName:'QA Bank',ifsc:'TEST0000000',branch:'QA'};

@@ -1,3 +1,4 @@
+import {allowedRequestOrigin} from './request-origin.mjs';
 import {receiveCustomerPayment} from './customer-payments.mjs';
 import {assignmentFor,seesOutfit,hasAssignedWork,assignOutfit,splitWorkFee,saveOutfitWork} from './outfit-assignment.mjs';
 import {outfitProgress,updateOutfitProgress,setAllOutfitProgress,productionStages,customerStatus,customerHistory,customerOutfits} from '../shared/outfit-progress.mjs';
@@ -107,9 +108,7 @@ const server = http.createServer(async (req, res) => {
     if(url.pathname==='/api/health')return send(storageError()?503:200,{ok:!storageError(),database:databaseInfo().type});
     if(storageError())throw storageError();
     if(req.method==='POST'&&req.headers.origin){
-      const allowed=publicAppUrl();
-      const localOrigin=`http://${req.headers.host}`;
-      if(req.headers.origin!==allowed&&!(process.env.NODE_ENV!=='production'&&req.headers.origin===localOrigin))fail('Request origin is not allowed',403);
+      if(!allowedRequestOrigin(req.headers.origin,{production:process.env.NODE_ENV==='production',publicUrl:publicAppUrl(),host:req.headers.host}))fail('Request origin is not allowed',403);
     }
     if (url.pathname === '/api/events') {
       if(user?.role==='Developer')fail('Developer accounts use the developer console',403);
