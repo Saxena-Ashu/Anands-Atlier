@@ -1,3 +1,4 @@
+import {FeedbackMessage} from '../Feedback';
 import { useWorkspace } from '../../context/WorkspaceContext';
 import { Icon, Field, Modal } from '../ui';
 import '../../lib/format';
@@ -34,5 +35,5 @@ export default function OfferDialog() {
         setModal(null);
         notify('Offer created');
       });
-    }}><Field label="Offer title" name="title" placeholder="A festive fit, just for you" required /><Field label="Offer details"><textarea name="description" rows="4" placeholder="Tell customers what makes this offer special…" required /></Field><Field label="Valid until" name="until" type="date" required /><Field label="Offer artwork (optional)"><input type="file" name="image" accept="image/png,image/jpeg,image/webp" /></Field>{error && <p className="error">{error}</p>}<button className="primary full" disabled={busy}>Create offer <Icon name="tag" size={17} /></button></form></Modal>;
+    }}><Field label="Offer title" name="title" placeholder="A festive fit, just for you" required /><Field label="Offer details"><textarea name="description" rows="4" placeholder="Tell customers what makes this offer special…" required /></Field><Field label="Valid until" name="until" type="date" required /><Field label="Offer artwork (optional)"><input type="file" name="image" accept="image/png,image/jpeg,image/webp" /></Field>{error && <FeedbackMessage>{error}</FeedbackMessage>}<button className="primary full" disabled={busy}>Create offer <Icon name="tag" size={17} /></button></form></Modal>;
 }

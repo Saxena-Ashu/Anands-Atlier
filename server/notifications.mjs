@@ -1,7 +1,8 @@
+import {invoiceMessage,statusMessage} from './notification-text.mjs';
 import { invoicePdf } from './invoice-pdf.mjs';
 import { whatsappNumber } from './whatsapp/number.mjs';
 import crypto from 'node:crypto';
-import { db, save } from './database.mjs';
+import { db, save, flushStorage, storageError } from './database.mjs';
 import { createGatewayWhatsApp } from './whatsapp/gateway.mjs';
 let publish=()=>{};
 export const onWhatsAppChange=callback=>{publish=callback};
@@ -17,7 +18,6 @@ export function publicAppUrl() {
     return '';
   }
 }
-const amount=n=>Number(n).toLocaleString('en-IN',{style:'currency',currency:'INR'});
 const invoiceEvents = ['Bill finalised', 'Invoice updated', 'Payment reminder'];
 const pending=['waiting_connection','waiting_public_url','queued','sending'];
 function enqueue({store,to,event,orderId,offerId,text,expiresAt,route}){
@@ -28,7 +28,7 @@ function enqueue({store,to,event,orderId,offerId,text,expiresAt,route}){
   db.messages.unshift(message);save();return message;
 }
 function link(route){const base=publicAppUrl();return base?`${base}/${route}`:''}
-export function queueNotification(order,event){
+export function queueNotification(order,event,changedOutfits){
   if(!order.phone)return null;
   const to=whatsappNumber(order.phone);if(!to)return null;
   let detail,expiresAt,route;
@@ -36,9 +36,9 @@ export function queueNotification(order,event){
     route='?reference='+order.uploadToken;expiresAt=new Date(new Date(order.created).getTime()+7*86400000).toISOString();
     detail=`Please share your reference designs and suggestions for ${order.garment}.`;
   }else if(invoiceEvents.includes(event)&&order.invoice){
-    route='?invoice='+order.invoiceToken;detail=`${event==='Payment reminder'?'A friendly payment reminder for':'Your'} invoice ${order.invoice.number} for ${order.garment}.\nTotal ${amount(order.invoice.total)} · Paid ${amount(order.invoice.paid)} · Balance ${amount(order.invoice.balance)}.`;
+    return enqueue({store:order.store,to,event,orderId:order.id,text:invoiceMessage(order,event,publicAppUrl())});
   }else{
-    route='?track=1&code='+order.tracking;detail=`Your ${order.garment} is ${order.status.toLowerCase()}. Tracking number: ${order.tracking}.`;
+    route='?track=1&code='+order.tracking;detail=statusMessage(order,changedOutfits);
   }
   return enqueue({store:order.store,to,event,orderId:order.id,text:`Hello ${order.customer},\n\n${detail}\n\nAnand’s Atelier`,expiresAt,route});
 }
@@ -69,20 +69,23 @@ export async function sendNotificationNow(message) {
       message.error='Customer number changed. Queue a fresh message from the order.';
       save();publish();return;
     }
+    if(storageError())return;
     message.state='sending';save();publish();
     try {
+      await flushStorage();
       let caption = message.text + (message.route && publicAppUrl() ? '\n\n' + link(message.route) : '');
       let document;
       if (invoiceEvents.includes(message.event)) {
         if (!order?.invoice) throw new Error('No issued invoice exists for this message.');
+        if(message.event!=='Payment reminder'){
         const pdf = await invoicePdf(order.invoice);
         document = {
           base64: pdf.toString('base64'),
           mimetype: 'application/pdf',
           filename: 'Anands-Atelier-' + order.invoice.number.replace(/[^a-z0-9_-]/gi, '-') + '.pdf'
         };
-        const greeting = message.event === 'Payment reminder' ? 'A friendly reminder about your balance.' : 'Thank you for choosing Anand’s Atelier.';
-        caption = `Hello ${order.customer},\n\n${greeting} Your invoice is attached.\n\n“Every stitch tells a story. Thank you for letting us be part of yours.”\n\nAnand’s Atelier`.slice(0, 1024);
+        }
+        caption = invoiceMessage(order,message.event,publicAppUrl());
       }
       message.providerId = await whatsapp.send(message.store, document ? message.id + '-pdf' : message.id, whatsappNumber(message.to), caption, document);
       message.state = 'accepted';

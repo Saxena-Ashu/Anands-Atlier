@@ -1,3 +1,6 @@
+import {FeedbackMessage} from '../Feedback';
+import PhoneField from '../PhoneField';
+import Select from '../Select';
 import { useWorkspace } from '../../context/WorkspaceContext';
 import { Field, Modal } from '../ui';
 import '../../lib/format';
@@ -16,5 +19,5 @@ export default function TeamMemberDialog() {
         setModal(null);
         notify('Team member added with role-based access');
       });
-    }}><Field label="Full name" name="name" required /><Field label="Store"><select name="store">{data.stores.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select></Field><Field label="Access role"><select name="role">{['Employee', 'Manager', 'Tailor'].map(r => <option key={r}>{r}</option>)}</select></Field><Field label="Sign-in PIN (4–8 digits)" type="password" name="pin" pattern="[0-9]{4,8}" required />{error && <p className="error">{error}</p>}<button className="primary full" disabled={busy}>Create team member</button></form></Modal>;
+    }}><Field label="User ID" name="username" pattern="[a-zA-Z0-9._\-]{3,50}" required/><Field label="Full name" name="name" required /><PhoneField label="Registered WhatsApp number" required/><Field label="Store"><Select name="store">{data.stores.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</Select></Field><Field label="Access role"><Select name="role">{['Sales Staff', 'Cashier', 'Tailor', 'Karigar'].map(r => <option key={r}>{r}</option>)}</Select></Field><Field label="Initial password (at least 8 characters)" type="password" name="pin" minLength={8} maxLength={128} required />{error && <FeedbackMessage>{error}</FeedbackMessage>}<button className="primary full" disabled={busy}>Create team member</button></form></Modal>;
 }

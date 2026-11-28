@@ -1,574 +1,85 @@
+import DashboardSummary from '../components/DashboardSummary';
+import PersonalOverview from '../components/PersonalOverview';
+import {FeedbackMessage} from '../components/Feedback';
+import Select from '../components/Select';
+import {deliveryUrgency} from '../lib/delivery';
+import { useState } from 'react';
+import DashboardAnalytics from '../components/DashboardAnalytics';
 import { useWorkspace } from '../context/WorkspaceContext';
-import { Icon } from '../components/ui';
+import { Icon, Modal } from '../components/ui';
 import { money } from '../lib/format';
 
-// Styles stay with the page that owns them.
 const pageStyles = `
-.hero-banner {
-  height:237px;
-  position:relative;
-  overflow:hidden;
-  border-radius:9px;
-  background:#eeede3;
-  border:1px solid #e3e1d4;
-  margin-bottom:23px;
-  display:flex}
-.hero-copy {
-  position:relative;
-  z-index:2;
-  padding:27px 31px;
-  width:58%;
-  background:linear-gradient(90deg,#eeede3 80%,#eeede300)}
-.hero-copy .eyebrow {
-  font-size:11px;
-  letter-spacing:1.6px;
-  color:#96906b}
-.hero-copy h2 {
-  font-size:30px;
-  line-height:1.18;
-  margin:12px 0;
-  letter-spacing:-.4px;
-  color:#53553d}
-.hero-copy p {
-  font-size:12px;
-  color:#8c8d7a;
-  line-height:1.75}
-.hero-copy button {
-  display:flex;
-  align-items:center;
-  gap:12px;
-  margin-top:13px;
-  padding:0;
-  font-size:12px;
-  color:#6e704c}
-.hero-visual {
-  position:absolute;
-  inset:0 0 0 48%;
-  background:radial-gradient(ellipse at 60% 60%,#ddd5bd,#e9e4d6 65%,#eeede3);
-  overflow:hidden}
-.fabric {
-  position:absolute;
-  box-shadow:0 18px 25px #635b4140;
-  border-radius:45% 10% 15% 30%;
-  background:repeating-linear-gradient(87deg,#fff1 0 1px,#27291608 1px 3px),linear-gradient(120deg,#c9be9a,#f2ead2 25%,#d8cba5 40%,#e9dcbc 50%,#b6a987 70%,#eee1bf);
-  width:400px;
-  height:190px;
-  transform:rotate(-25deg);
-  right:-52px;
-  top:-42px}
-.fabric-two {
-  background:repeating-linear-gradient(85deg,#fff1 0 1px,#27291608 1px 3px),linear-gradient(100deg,#73745a,#aaab8a 25%,#67694e 45%,#939577 60%,#bdc0a2 80%,#797d5f);
-  top:51px;
-  right:-130px;
-  transform:rotate(-29deg);
-  border-radius:35% 0 0 20%;
-  height:230px;
-  width:460px}
-.fabric-three {
-  top:183px;
-  right:-50px;
-  transform:rotate(-18deg);
-  height:135px;
-  width:480px;
-  background:repeating-linear-gradient(85deg,#fff1 0 1px,#0001 1px 3px),linear-gradient(100deg,#bcb499,#e1d9bd 25%,#a9a185 50%,#eee6cb 70%,#cfc4a7)}
-.thread {
-  position:absolute;
-  width:52px;
-  height:82px;
-  left:150px;
-  top:125px;
-  transform:rotate(24deg);
-  background:repeating-linear-gradient(0deg,#b09d71 0 1px,#d9c596 1px 2px);
-  box-shadow:8px 10px 12px #51492f30;
-  border-radius:8px}
-.thread:before,.thread:after {
-  content:'';
-  position:absolute;
-  left:-5px;
-  right:-5px;
-  height:10px;
-  border-radius:50%;
-  background:#b7a17c;
-  border:3px solid #d4c3a1}
-.thread:before {
-  top:-5px}
-.thread:after {
-  bottom:-5px}
-.tape {
-  position:absolute;
-  white-space:nowrap;
-  bottom:33px;
-  right:74px;
-  font:10px Georgia;
-  color:#615a3c;
-  padding:10px 5px;
-  background:#e9dcaf;
-  transform:rotate(-27deg);
-  box-shadow:0 4px 4px #0002;
-  letter-spacing:2px}
-.hero-seal {
-  position:absolute;
-  right:27px;
-  top:23px;
-  width:94px;
-  height:94px;
-  border:1px solid #aaa17d80;
-  border-radius:50%;
-  background:#f5f0debb;
-  text-align:center;
-  padding-top:22px;
-  font-size:11px;
-  letter-spacing:1.8px;
-  color:#7d7857;
-  transform:rotate(10deg);
-  outline:1px solid #b2a98888;
-  outline-offset:4px}
-.hero-seal b {
-  display:block;
-  font:italic 17px Georgia;
-  letter-spacing:0;
-  margin:3px}
-.hero-seal span {
-  display:block;
-  font-size:11px;
-  letter-spacing:1.2px}
-.hero-label {
-  position:absolute;
-  bottom:15px;
-  right:20px;
-  display:flex;
-  align-items:center;
-  gap:6px;
-  font-size:11px;
-  letter-spacing:1.6px;
-  color:#f8f5e9;
-  background:#74765caa;
-  padding:6px 8px;
-  border-radius:3px}
-.hero-label i {
-  width:4px;
-  height:4px;
-  background:#ece9d7;
-  border-radius:50%}
-.metrics {
-  display:grid;
-  grid-template-columns:repeat(4,1fr);
-  gap:16px;
-  margin-bottom:26px}
-.metric {
-  background:#fffefa;
-  border:1px solid #e8e6dd;
-  border-radius:7px;
-  padding:16px 17px;
-  text-align:left;
-  min-width:0}
-.metric:hover {
-  transform:translateY(-2px)}
-.metric>div {
-  display:flex;
-  align-items:center;
-  justify-content:space-between;
-  font-size:14px;
-  color:#787b6c}
-.metric-icon {
-  width:31px;
-  height:31px;
-  border-radius:7px;
-  display:grid;
-  place-items:center}
-.metric-icon.olive {
-  background:#f0efe4}
-.metric-icon.amber,.attention-icon.amber {
-  background:#f7f0df}
-.metric-icon.green {
-  background:#edf2e8}
-.metric-icon.rose,.attention-icon.rose {
-  background:#f6ede6}
-.metric>strong {
-  display:block;
-  font-size:29px;
-  letter-spacing:-.7px;
-  margin:9px 0 17px;
-  color:#3f4436}
-.metric footer {
-  display:flex;
-  justify-content:space-between;
-  gap:5px;
-  align-items:center;
-  font-size:11px;
-  color:#a0a093}
-.metric footer b {
-  font-size:11px;
-  font-weight:400;
-  white-space:nowrap}
-.dashboard-columns {
-  display:grid;
-  grid-template-columns:minmax(0,1fr) 278px;
-  gap:22px;
-  align-items:start}
-.right-column {
-  display:grid;
-  gap:18px}
-.right-column .section-heading {
-  padding:17px 18px}
-.right-column .section-heading h2 {
-  font-size:17px}
-.attention-count {
-  font-size:11px;
-  padding:4px 6px;
-  border-radius:4px;
-  background:#f5eedb;
-  color:#ae9256}
-.attention-item {
-  display:flex;
-  gap:11px;
-  margin:0 18px;
-  padding:14px 0;
-  border-top:1px solid #eeece4}
-.attention-icon {
-  width:31px;
-  height:31px;
-  display:grid;
-  place-items:center;
-  border-radius:6px;
-  flex-shrink:0}
-.attention-item strong {
-  font-size:12px;
-  color:#626752}
-.attention-item p {
-  font-size:11px;
-  margin-top:5px}
-.attention-item button {
-  display:flex;
-  gap:6px;
-  align-items:center;
-  font-size:11px;
-  color:#a29969;
-  padding:0;
-  margin-top:8px}
-.activity-item {
-  display:flex;
-  gap:11px;
-  padding:0 20px 16px;
-  position:relative}
-.activity-dot {
-  width:6px;
-  height:6px;
-  border-radius:50%;
-  background:#a29b6c;
-  flex-shrink:0;
-  margin-top:4px;
-  box-shadow:0 0 0 4px #f6f4e9}
-.activity-item:not(:nth-last-child(2)):after {
-  content:'';
-  position:absolute;
-  left:22.5px;
-  top:12px;
-  height:calc(100% - 12px);
-  width:1px;
-  background:#efeee5}
-.activity-item p {
-  font-size:11px;
-  color:#777c6c}
-.activity-item small {
-  font-size:11px;
-  margin-top:5px;
-  color:#b0b0a2}
-.dot-1 {
-  background:#a8926e}
-.dot-2 {
-  background:#94a58a}
-.activity footer {
-  border-top:1px solid #eeece4;
-  padding:11px 18px;
-  display:flex;
-  align-items:center;
-  justify-content:space-between;
-  font-size:11px;
-  color:#a6a78e;
-  background:#fcfbf6}
-.stores-summary {
-  margin-top:9px}
-.stores-summary>.section-heading {
-  padding:22px 0 17px}
-.store-cards {
-  display:grid;
-  grid-template-columns:repeat(3,1fr);
-  gap:16px}
-.store-card {
-  display:flex;
-  gap:12px;
-  text-align:left;
-  align-items:center;
-  background:#fffefa;
-  border:1px solid #e8e6dd;
-  border-radius:7px;
-  padding:16px;
-  min-width:0}
-.store-card:hover {
-  background:#f4f3eb}
-.store-art {
-  width:48px;
-  height:59px;
-  display:grid;
-  place-items:center;
-  border-radius:5px;
-  flex-shrink:0}
-.store-card h3 {
-  font:13px Georgia,serif;
-  display:flex;
-  align-items:center;
-  gap:8px}
-.store-card p {
-  font-size:11px;
-  margin-top:5px}
-.store-card small {
-  font-size:11px;
-  margin-top:9px}
-.store-card small span {
-  margin:0 6px}
-.store-card>svg {
-  margin-left:auto;
-  color:#b0b09e}
+.dashboard{display:grid;gap:24px}.dash-toolbar{display:flex;justify-content:space-between;align-items:center;gap:16px}.dash-toolbar h2{font:28px Georgia,serif;margin:0 0 6px}.dash-toolbar p{margin:0;font-size:14px}.dash-period{display:flex;gap:4px;padding:5px;background:#eeebdf;border-radius:10px}.dash-period button{padding:10px 16px;border-radius:7px;font-size:14px}.dash-period button.selected{background:#fffdf8;box-shadow:0 2px 6px #9c956319}.dash-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:16px}.dash-kpi{background:#fffdf8;border:1px solid #e5e0cf;border-radius:14px;padding:22px;text-align:left;transition:transform .2s,box-shadow .2s}.dash-kpi:hover{transform:translateY(-3px);box-shadow:0 10px 24px #9c956315}.dash-kpi-top{display:flex;justify-content:space-between;align-items:center;font-size:14px}.dash-kpi-top i{display:grid;place-items:center;width:38px;height:38px;border-radius:10px;background:#f0eddf}.dash-kpi strong{display:block;font:36px Georgia,serif;margin:18px 0 12px}.dash-kpi small{display:flex;justify-content:space-between;gap:8px;font-size:12px}.dash-grid{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(280px,1fr);gap:24px}.dash-card{padding:24px;background:#fffdf8;border:1px solid #e5e0cf;border-radius:14px;min-width:0}.dash-card-header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:24px}.dash-card-header h2{font:23px Georgia,serif;margin:0}.dash-card-header p{font-size:13px;margin:7px 0 0}.dash-chart{height:180px;display:flex;gap:12px;align-items:flex-end;padding:8px 4px 0;border-bottom:1px solid #e6e1d3}.dash-chart-column{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:8px;min-width:0}.dash-bar{width:100%;max-width:48px;background:#c8c19b;border-radius:6px 6px 0 0;min-height:3px;transition:height .4s,background .2s;border:0}.dash-bar:hover,.dash-bar:focus{background:#9c9563}.dash-chart-column span{font-size:11px;white-space:nowrap}.dash-chart-column b{font-size:12px;font-weight:500}.dash-chart-note{font-size:12px;margin:12px 0 0}.dash-pipeline{display:grid;gap:16px}.dash-stage{display:block;width:100%;text-align:left;padding:0}.dash-stage-top{display:flex;justify-content:space-between;align-items:center;font-size:14px;margin-bottom:8px}.dash-stage-track{display:block;height:8px;background:#f0eddf;border-radius:8px;overflow:hidden}.dash-stage-track i{display:block;height:100%;background:#b2aa7c;border-radius:8px;transition:width .3s}.dash-stage:hover .dash-stage-track i{background:#9c9563}.dash-tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:20px}.dash-tabs button{font-size:13px;padding:9px 13px;border:1px solid #e5e0cf;border-radius:20px}.dash-tabs button.selected{background:#ede9d8;border-color:#b4ac80}.dash-order{display:flex;align-items:center;gap:14px;width:100%;text-align:left;padding:15px 0;border-bottom:1px solid #eeeadf}.dash-order:last-child{border-bottom:0}.dash-order .dash-initial{display:grid;place-items:center;width:42px;height:42px;background:#f0eddf;border-radius:12px;flex-shrink:0}.dash-order-details{flex:1;min-width:0}.dash-order-details strong{font-size:15px;display:block;margin-bottom:5px}.dash-order-details small{font-size:12px;display:block}.dash-order-status{font-size:12px;background:#f1eee2;padding:7px 10px;border-radius:7px}.dash-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;min-height:170px;gap:12px;background:#faf8f3;border:1px dashed #dfd9c4;border-radius:10px;padding:24px}.dash-empty p{font-size:14px;line-height:1.7;max-width:300px;margin:0}.dash-store{width:100%;text-align:left;padding:16px;border:1px solid #e9e3d2;border-radius:10px;margin-bottom:12px}.dash-store:hover{background:#faf8f3}.dash-store-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:13px}.dash-store-top strong{font:19px Georgia,serif}.dash-store-stats{display:flex;justify-content:space-between;gap:12px;font-size:12px}.dash-store-stats b{font-size:17px;display:block;margin-bottom:4px}.dash-activity{display:flex;gap:12px;padding:13px 0;border-bottom:1px solid #eeeadf}.dash-activity i{width:7px;height:7px;background:#b2aa7c;border-radius:50%;margin-top:7px;flex-shrink:0}.dash-activity p{font-size:14px;line-height:1.5;margin:0 0 5px}.dash-activity time{font-size:12px}.dash-quick{display:flex;gap:10px;flex-wrap:wrap}.dash-live{display:flex;align-items:center;gap:7px;font-size:12px}.dash-live i{width:7px;height:7px;border-radius:50%;background:#a5ab83}.dash-card .text-button{font-size:13px}.dash-work-header{margin-bottom:15px}.dash-chart-empty{height:180px}.dash-footer{display:flex;justify-content:space-between;align-items:center;padding-top:16px;font-size:12px}
+@media(max-width:1150px){.dash-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.dash-grid{grid-template-columns:1fr}.dash-toolbar{align-items:flex-start}.dash-kpi strong{font-size:32px}}
+@media(max-width:600px){.dashboard{gap:16px}.dash-toolbar{flex-direction:column}.dash-period{width:100%}.dash-period button{flex:1;padding:9px}.dash-kpis{gap:10px}.dash-kpi{padding:16px}.dash-kpi-top{font-size:12px}.dash-kpi-top i{width:28px;height:28px}.dash-kpi strong{font-size:28px}.dash-kpi small{font-size:11px}.dash-card{padding:18px}.dash-card-header h2{font-size:21px}.dash-order-status{display:none}.dash-grid{gap:16px}.dash-store-stats{flex-wrap:wrap}}
+.dash-toolbar-controls{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.dash-toolbar-controls select{border:1px solid #e4dfcb;border-radius:24px;padding:12px 15px;background:#fffdf8;font-size:13px;max-width:180px}
+/* Atelier overview: an editorial workspace with a clear daily focus. */
+main:has(.dashboard)>.page-heading{display:none}
+.dashboard{gap:28px;max-width:1600px;margin:0 auto;padding-top:12px}
+.dash-toolbar{padding:10px 0 6px;align-items:center}.dash-toolbar h2{font-size:clamp(32px,3vw,48px);letter-spacing:-1.4px;margin:10px 0 12px}.dash-toolbar p{font-size:15px;line-height:1.6}.dash-kicker{font-size:11px;letter-spacing:2.8px;text-transform:uppercase;display:flex;align-items:center;gap:9px}.dash-kicker i{width:6px;height:6px;border-radius:50%;background:#9c9563}.dash-period{border:1px solid #e4dfcb;background:transparent;border-radius:30px;padding:4px;flex-shrink:0}.dash-period button{border-radius:24px;padding:10px 17px}.dash-period button.selected{background:#eae5d2;box-shadow:none}
+.dash-focus{display:grid;grid-template-columns:1.5fr 1fr;background:#eeeada;border:1px solid #e0dac2;border-radius:20px;overflow:hidden}.dash-focus-main{padding:30px 34px}.dash-focus h3{font:30px Georgia,serif;letter-spacing:-.5px;margin:12px 0}.dash-focus p{font-size:14px;line-height:1.8;max-width:540px;margin:0 0 20px}.dash-focus-actions{display:flex;gap:12px;flex-wrap:wrap}.dash-focus-actions button{padding:11px 17px;border:1px solid #bdb58d;border-radius:8px;font-size:13px;display:flex;align-items:center;gap:8px;background:#faf8f3}.dash-focus-aside{display:grid;grid-template-columns:1fr 1fr;border-left:1px solid #dcd5ba;padding:30px 22px;align-items:center;gap:20px}.dash-focus-number{display:block;text-align:center;background:transparent}.dash-focus-number strong{display:block;font:48px Georgia,serif;margin:9px 0}.dash-focus-number small{font-size:12px;line-height:1.6;display:block}.dash-focus-number>span{font-size:11px;letter-spacing:1.4px;text-transform:uppercase}
+.dash-kpis{gap:0;border:1px solid #e3ddc8;border-radius:16px;overflow:hidden;background:#fffdf8}.dash-kpi{border:0;border-right:1px solid #e8e3d2;border-radius:0;padding:24px 26px;background:transparent}.dash-kpi:last-child{border-right:0}.dash-kpi:hover{transform:none;background:#f3f0e4;box-shadow:none}.dash-kpi-top{font-size:14px}.dash-kpi-top i{background:transparent;width:24px;height:24px}.dash-kpi strong{font-size:40px;letter-spacing:-1px;margin:18px 0}.dash-kpi small{font-size:12px}
+.dash-grid{gap:24px;grid-template-columns:minmax(0,1.65fr) minmax(290px,1fr)}.dash-card{border-radius:16px;padding:28px;border-color:#e4deca;box-shadow:0 4px 22px #9c956306}.dash-card-header{margin-bottom:28px}.dash-card-header h2{font-size:25px;letter-spacing:-.4px}.dash-card-header p{font-size:13px;line-height:1.6}.dash-chart{height:210px;gap:20px;background:repeating-linear-gradient(to top,transparent 0,transparent 49px,#e9e4d544 50px);border-bottom:1px solid #ded7be}.dash-bar{max-width:40px;background:linear-gradient(to top,#a59c68,#d5cda8);border-radius:5px 5px 0 0}.dash-chart-column b{font-size:12px}.dash-chart-column span{font-size:12px}.dash-chart-note{margin-top:18px}.dash-pipeline{gap:19px}.dash-stage-top{font-size:14px}.dash-stage-top strong{font-weight:500}.dash-stage-track{height:6px;background:#efecdf}.dash-stage-track i{background:#b7ad7e}.dash-tabs{gap:0;border-bottom:1px solid #e7e1cc;padding-bottom:0;margin-bottom:8px;flex-wrap:wrap}.dash-tabs button{border:0;border-radius:0;background:transparent;padding:12px 14px;border-bottom:2px solid transparent}.dash-tabs button.selected{background:transparent;border-color:#9c9563}.dash-order{padding:20px 0}.dash-order .dash-initial{width:45px;height:45px;border-radius:50%;font:20px Georgia,serif;background:#ede8d6}.dash-order-details strong{font-size:16px}.dash-order-details small{font-size:13px;line-height:1.6}.dash-order-status{font-size:11px;letter-spacing:.3px;background:#f1eddd;border:1px solid #e5dec3;border-radius:20px;padding:7px 12px}.dash-empty{border:0;background:#f7f5ed;border-radius:10px;min-height:180px}.dash-store{padding:19px;border-radius:10px;background:#faf8f3;border-color:#ebe5d3;margin-bottom:14px}.dash-store-top strong{font-size:22px}.dash-store-stats{padding-top:10px}.dash-store-stats b{font:23px Georgia,serif;margin-bottom:8px}.dash-activity{padding:17px 0}.dash-activity p{font-size:15px}.dash-footer{padding-top:20px}
+@media(min-width:1450px){.dashboard{gap:30px}.dash-card{padding:32px}.dash-focus-main{padding:34px 40px}}
+@media(max-width:1150px){.dash-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.dash-kpi:nth-child(2){border-right:0}.dash-kpi:nth-child(-n+2){border-bottom:1px solid #e8e3d2}.dash-grid{grid-template-columns:1fr}.dash-focus{grid-template-columns:1.4fr 1fr}.dash-focus-aside{padding:20px 14px;gap:10px}.dash-focus-main{padding:26px}}
+@media(max-width:700px){.dashboard{padding-top:0;gap:18px}.dash-toolbar{align-items:flex-start;gap:18px;flex-direction:column}.dash-toolbar h2{font-size:34px}.dash-period{width:auto}.dash-focus{grid-template-columns:1fr}.dash-focus-main{padding:24px}.dash-focus h3{font-size:27px}.dash-focus-aside{border-left:0;border-top:1px solid #dcd5ba;padding:20px}.dash-focus-number strong{font-size:36px}.dash-kpi{padding:20px 17px}.dash-kpi strong{font-size:32px}.dash-kpi-top{font-size:12px}.dash-card{padding:21px}.dash-card-header h2{font-size:23px}.dash-tabs button{padding:12px 10px;font-size:12px}.dash-chart{gap:8px}.dash-chart-column span{font-size:10px}.dash-quick{gap:7px}.dash-quick .secondary{font-size:12px;padding:9px}.dash-card-header{flex-wrap:wrap}.dash-order-status{display:none}}
 
-@media(min-width:1500px) {
-  .hero-banner {
-  height:258px}
-.hero-copy {
-  padding:30px 34px}
-.hero-copy h2 {
-  font-size:34px}
-.hero-copy p {
-  font-size:14px}
-.dashboard-columns {
-  grid-template-columns:minmax(0,1fr) 310px}
-.metric {
-  padding:20px}
-.metric footer {
-  font-size:11px}
-.orders-panel td {
-  padding-block:18px}
-.orders-panel th {
-  font-size:11px}
-.orders-panel td,.orders-panel td strong {
-  font-size:14px}
-.orders-panel .status {
-  font-size:11px}
-.attention-item {
-  padding-block:18px}
-.activity-item {
-  padding-bottom:19px}
-.store-card {
-  padding:20px}
-.store-card h3 {
-  font-size:15px}
-.store-card p {
-  font-size:11px}
-.store-card small {
-  font-size:11px}
-}
+.dash-date-range{display:flex;align-items:center;gap:18px;flex-wrap:wrap;padding:18px 22px;border:1px solid #e1dbc5;background:#fffdf8;border-radius:12px}.dash-date-range>div{margin-right:auto}.dash-date-range strong{font-size:14px}.dash-date-range p{font-size:12px;margin:6px 0 0}.dash-date-range form{display:flex;gap:10px;align-items:end;flex-wrap:wrap}.dash-date-range label{display:grid;gap:5px;font-size:11px}.dash-date-range input{padding:9px 10px;border:1px solid #ded6b9;border-radius:6px;background:#faf8f3;font-size:13px}.dash-range-label{font-size:12px;width:100%;padding-top:10px;border-top:1px solid #eee9da}.dash-focus{border-radius:12px;background:#f1eddf}.dash-focus-main{padding:22px 28px}.dash-focus h3{font-size:24px}.dash-focus p{font-size:13px;margin-bottom:14px}.dash-focus-aside{padding:20px}.dash-focus-number strong{font-size:36px}.dash-focus-number small{font-size:11px}.dashboard{gap:20px}.dash-toolbar h2{font-size:38px}.dash-popup-stats{display:flex;gap:24px;padding:20px;background:#f2efdf;border-radius:10px;margin-bottom:20px;flex-wrap:wrap}.dash-popup-stats>div{flex:1;min-width:100px}.dash-popup-stats span{display:block;font-size:12px;margin-bottom:10px}.dash-popup-stats strong{font:28px Georgia,serif}.dash-popup-list{max-height:360px;overflow-y:auto}.dash-popup-actions{display:flex;gap:12px;justify-content:space-between;margin-top:24px;flex-wrap:wrap}.dash-kpi{border-bottom:3px solid transparent}.dash-kpi:hover{border-bottom-color:#9c9563}.dash-popup-list .dash-order{padding:16px 2px}.dash-chart{height:190px}
+@media(max-width:700px){.dash-toolbar h2{font-size:30px}.dash-date-range{padding:16px}.dash-date-range form{width:100%}.dash-date-range label{flex:1}.dash-date-range input{width:100%;min-width:0}.dash-popup-stats{gap:15px}.dash-popup-stats strong{font-size:23px}}
 
-@media(max-width:1200px) {
-  .dashboard-columns {
-  grid-template-columns:minmax(0,1fr) 245px;
-  gap:15px}
-.right-column .section-heading h2 {
-  font-size:15px}
-.metric {
-  padding:14px 12px}
-.metric footer {
-  flex-direction:column;
-  align-items:flex-start;
-  gap:6px}
-.metric>strong {
-  margin-bottom:12px}
-.store-card {
-  padding:12px;
-  gap:9px}
-.store-art {
-  width:35px}
-}
+.dashboard{gap:22px}.dash-toolbar h2{font:38px Georgia,serif;letter-spacing:-1px}.dash-kpis{background:transparent;border:0;border-radius:0;gap:14px}.dash-kpi{background:#fffdf8;border:1px solid #e3ddc8;border-radius:12px;padding:22px}.dash-kpi strong{font:34px Arial,sans-serif;font-weight:500;letter-spacing:-1px;margin:20px 0 15px}.dash-kpi-top{font-size:13px}.dash-kpi:hover{border-color:#9c9563}.dash-grid{grid-template-columns:minmax(0,1.9fr) minmax(280px,1fr)}.dash-date-range{background:transparent;padding:14px 18px}.dash-date-range>div strong{font-weight:500}.dash-card{border-radius:12px}.dash-card-header h2{font:21px Arial,sans-serif;font-weight:500;letter-spacing:0}.dash-period button.selected{background:#e4dec5}.dash-stage-track{height:9px}.dash-stage{padding:6px 0}.dash-range-label{border:0;padding:0;width:auto}.dash-date-range p{font-size:11px}
+@media(max-width:1150px){.dash-grid{grid-template-columns:1fr}}@media(max-width:700px){.dash-toolbar h2{font-size:30px}.dash-kpi{padding:16px}.dash-kpi strong{font-size:29px}}
 
-@media(max-width:1000px) {
-  .dashboard-columns {
-  grid-template-columns:1fr}
-.right-column {
-  grid-template-columns:1fr 1fr}
-.store-cards {
-  grid-template-columns:1fr}
-.store-card .store-art {
-  height:44px;
-  width:44px}
-.store-card {
-  padding:15px}
-.store-card p {
-  display:none}
-.hero-copy {
-  width:65%;
-  padding:25px}
-.hero-copy h2 {
-  font-size:28px}
-.hero-copy .eyebrow {
-  font-size:11px}
-.hero-visual {
-  left:42%}
-.hero-seal {
-  right:18px;
-  width:75px;
-  height:75px;
-  font-size:11px;
-  padding-top:15px}
-.hero-seal b {
-  font-size:15px}
-.hero-copy p {
-  font-size:11px}
-.metrics {
-  gap:10px}
-.metric>div {
-  font-size:11px}
-.metric-icon {
-  width:26px;
-  height:26px}
-.metric>strong {
-  font-size:25px}
-}
+html body .dash-kpi[data-urgency="urgent"]{background:#fff3f0;border-color:#e8b8b1}html body .dash-kpi[data-urgency="urgent"] strong{color:#b23535!important}html body .dash-kpi[data-urgency="soon"]{background:#fff8dc;border-color:#e5d285}html body .dash-kpi[data-urgency="soon"] strong{color:#8c6700!important}.dash-order.urgent{border-left:3px solid #c35b50;padding-left:12px;background:#fff6f3}.dash-order.soon{border-left:3px solid #d7b946;padding-left:12px;background:#fffbeb}html body .dash-tabs .urgency-tab{color:#b23535!important;background:#fff0ed}.dash-order.urgent .dash-order-details small{color:#b23535!important}.dash-order.soon .dash-order-details small{color:#8c6700!important}
 
-@media(max-width:700px) {
-  .hero-banner {
-  height:220px;
-  margin-bottom:16px}
-.hero-copy {
-  padding:23px 18px;
-  width:79%}
-.hero-copy h2 {
-  font-size:26px;
-  margin:14px 0}
-.hero-copy p {
-  font-size:11px}
-.hero-copy .eyebrow {
-  font-size:11px;
-  letter-spacing:.9px}
-.hero-copy button {
-  font-size:11px;
-  margin-top:15px}
-.hero-visual {
-  left:51%;
-  opacity:.9}
-.hero-seal {
-  display:none}
-.thread {
-  left:70px}
-.hero-label {
-  font-size:11px;
-  padding:5px;
-  bottom:10px;
-  right:10px}
-.metrics {
-  grid-template-columns:1fr 1fr;
-  margin-bottom:18px;
-  gap:10px}
-.metric {
-  padding:14px}
-.metric>div {
-  font-size:12px}
-.metric>strong {
-  font-size:27px;
-  margin:8px 0 14px}
-.metric footer {
-  flex-direction:row;
-  font-size:11px}
-.metric footer b {
-  font-size:11px}
-.dashboard-columns {
-  gap:16px}
-.right-column {
-  grid-template-columns:1fr}
-.right-column .section-heading h2 {
-  font-size:19px}
-.attention-item {
-  padding-block:18px}
-.attention-item strong {
-  font-size:15px}
-.attention-item p {
-  font-size:12px}
-.attention-item button {
-  font-size:12px}
-.activity-item p {
-  font-size:14px}
-.activity-item small {
-  font-size:11px}
-.activity-item {
-  padding-bottom:20px}
-.stores-summary>.section-heading {
-  padding-top:25px}
-.store-card {
-  padding:17px}
-.store-card h3 {
-  font-size:17px}
-.store-card small {
-  font-size:11px}
-.store-card p {
-  display:block;
-  font-size:12px}
-.store-art {
-  height:63px!important;
-  width:53px!important}
-}
+.dashboard .dash-kpis{grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr));overflow:visible;min-width:0;width:100%;border-radius:0}.dashboard .dash-kpi{min-width:0;width:100%;box-sizing:border-box;border:1px solid #e3ddc8}.dashboard .dash-kpi strong{font-size:clamp(25px,2.4vw,34px);overflow-wrap:anywhere}.dashboard .dash-kpi-top{gap:10px}.dashboard .dash-kpi-top i{flex-shrink:0}.dash-tab-count{display:inline-flex;align-items:center;justify-content:center;min-width:22px;padding:2px 6px;margin-left:5px;border-radius:12px;background:#eeeadb;font-size:11px}.dashboard .dash-tabs{overflow-x:auto;flex-wrap:nowrap;scrollbar-width:none}.dashboard .dash-tabs button{flex-shrink:0;white-space:nowrap}@media(max-width:600px){.dashboard .dash-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.dashboard .dash-kpi{padding:16px}.dashboard .dash-kpi strong{font-size:27px}}
+
+html body .dash-kpi[data-urgency="received"]{background:#f0f5eb;border-color:#d1dfc6}html body .dash-kpi[data-urgency="received"] strong{color:#567447!important}
+
+.dashboard .dash-toolbar{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center}
+.dashboard .dash-toolbar>div:first-child{min-width:0}
+.dashboard .dash-toolbar-controls{display:flex;flex-direction:column;align-items:flex-end;justify-self:end;gap:12px;min-width:0}
+.dashboard .dash-toolbar-controls select{width:260px;max-width:100%;min-height:44px;box-sizing:border-box;margin:0}
+.dashboard .dash-period{display:flex;align-items:center;justify-content:center;width:260px;max-width:100%;box-sizing:border-box;margin:0}
+.dashboard .dash-period button{flex:1;min-width:0;white-space:nowrap;padding:10px 12px}
+@media(max-width:800px){.dashboard .dash-toolbar{grid-template-columns:1fr}.dashboard .dash-toolbar-controls{justify-self:stretch;flex-direction:row;justify-content:flex-end;flex-wrap:wrap;width:100%}.dashboard .dash-toolbar-controls select,.dashboard .dash-period{width:260px}}
+@media(max-width:600px){.dashboard .dash-toolbar-controls{display:grid;grid-template-columns:1fr;gap:10px}.dashboard .dash-toolbar-controls select,.dashboard .dash-period{width:100%;max-width:100%}}
 `;
-export default function OverviewPage() {
-  const {
-    data,
-    filter,
-    setFilter,
-    orders,
-    active,
-    approvals,
-    ready,
-    balance,
-    table,
-    setPage,
-    setStore
-  } = useWorkspace();
-  return <><style>{pageStyles}</style><><section className="hero-banner"><div className="hero-copy"><span className="eyebrow">THE BIG PICTURE, BEAUTIFULLY CONNECTED</span><h2>Three stores. One atelier.<br />Endless possibilities.</h2><p>Every measurement, every milestone, every perfect fit.<br />Your entire atelier, working in harmony.</p><button onClick={() => setPage('Stores')}>Explore your stores <Icon name="arrow" size={17} /></button></div><div className="hero-visual"><div className="fabric fabric-one" /><div className="fabric fabric-two" /><div className="fabric fabric-three" /><div className="thread"><div /><span /></div><div className="tape">120 ── 121 ── 122 ── 123 ── 124 ── 125</div><span className="hero-seal">THE ART OF<br /><b>perfect fit</b><span>ANAND’S ATELIER</span></span></div><div className="hero-label"><i />ALL STORES. ONE VISION.</div></section>
-<div className="metrics">{[{
-          label: 'Active orders',
-          value: active.length,
-          icon: 'orders',
-          foot: 'Across your atelier',
-          trend: 'In progress',
-          tone: 'olive'
-        }, {
-          label: 'Awaiting approval',
-          value: approvals.length,
-          icon: 'clock',
-          foot: 'Quotations to review',
-          trend: 'Review now',
-          tone: 'amber',
-          click: () => setPage('Quotations')
-        }, {
-          label: 'Ready for delivery',
-          value: ready.length,
-          icon: 'check',
-          foot: 'Ready for a perfect moment',
-          trend: 'View orders',
-          tone: 'green',
-          click: () => {
-            setPage('Orders');
-            setFilter('Ready for delivery');
-          }
-        }, {
-          label: 'Outstanding balance',
-          value: money(balance),
-          icon: 'wallet',
-          foot: 'Pending customer payments',
-          trend: 'View billing',
-          tone: 'rose',
-          click: () => setPage('Billing & payments')
-        }].map(m => <button className="metric" key={m.label} onClick={m.click || (() => setPage('Orders'))}><div><span>{m.label}</span><span className={'metric-icon ' + m.tone}><Icon name={m.icon} size={19} /></span></div><strong>{m.value}</strong><footer><span>{m.foot}</span><b className={m.tone}>{m.trend} {m.click && '↗'}</b></footer></button>)}</div>
-<div className="dashboard-columns"><section className="panel orders-panel"><div className="section-heading"><div><h2>Orders in the making <span className="count">{active.length}</span></h2><p>A little care at every stage of the journey.</p></div><button className="text-button" onClick={() => setPage('Orders')}>View all orders <Icon name="arrow" size={16} /></button></div><div className="order-tabs">{['All orders', 'Awaiting approval', 'In stitching', 'Ready for delivery'].map(t => <button className={filter === t ? 'selected' : ''} key={t} onClick={() => setFilter(t)}>{t === 'Awaiting approval' ? 'Pending approval' : t}{t === 'All orders' && <span>{orders.length}</span>}</button>)}<button className="tab-search" aria-label="Search orders" onClick={() => setPage('Orders')}><Icon name="search" size={17} /></button></div>{table(orders.filter(o => filter === 'All orders' || o.status === filter).slice(0, 5), true)}<div className="table-footer"><span>Showing up to 5 of {orders.length} orders</span><span><i className="tiny-live" /> Updates as your team works</span></div></section>
-<aside className="right-column"><section className="panel attention"><div className="section-heading"><h2>Needs your attention</h2><span className="attention-count">{approvals.length}</span></div><div className="attention-item"><span className="attention-icon amber"><Icon name="bill" /></span><div><strong>{approvals.length} quotations to approve</strong><p>Let’s get the next creation started.</p><button onClick={() => setPage('Quotations')}>Review quotations <Icon name="arrow" size={15} /></button></div></div><div className="attention-item"><span className="attention-icon rose"><Icon name="wallet" /></span><div><strong>{orders.filter(o => o.amount > o.paid).length} pending payments</strong><p>A friendly reminder goes a long way.</p><button onClick={() => setPage('Billing & payments')}>Send reminders <Icon name="arrow" size={15} /></button></div></div></section><section className="panel activity"><div className="section-heading"><h2>Atelier activity</h2><span className="live-dot" /></div>{data.activity.slice(0, 3).map((a, i) => <div className="activity-item" key={i}><span className={'activity-dot dot-' + i} /><div><p>{a.text}</p><small>{i === 0 ? 'Just now' : i === 1 ? 'A little earlier' : 'Today'}</small></div></div>)}<footer>Every detail, in sync. <Icon name="check" size={14} /></footer></section></aside></div>
-<section className="stores-summary"><div className="section-heading"><div><h2>Your stores, connected</h2><p>One standard of excellence. Every location.</p></div><button className="text-button" onClick={() => setPage('Stores')}>Manage stores <Icon name="arrow" size={16} /></button></div><div className="store-cards">{data.stores.map((s, i) => <button className="store-card" key={s.id} onClick={() => {
-            setStore(s.id);
-            setPage('Orders');
-          }}><span className={'store-art art-' + i}><Icon name="store" size={25} /></span><div><h3>{s.name} <span className="tiny-live" /></h3><p>{s.address}</p><small>{data.orders.filter(o => o.store === s.id && o.status !== 'Delivered').length} active orders <span>·</span> {data.employees.filter(e => e.store === s.id).length} team members</small></div><Icon name="chevron" size={17} /></button>)}</div></section></></>;
+const stages=['Awaiting approval','Awaiting assignment','Cutting','In stitching','Ready for trial','Ready for delivery'];
+const dayKey=date=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'}).format(date);
+export default function OverviewPage(){const {user}=useWorkspace();return ['Owner','Cashier'].includes(user.role)?<ManagementOverview/>:<PersonalOverview/>}
+function ManagementOverview(){
+  const {data,orders,store,setStore,setPage,setFilter,openModule,openOrder,isManager,isOwner,user,connected}=useWorkspace();
+  const [period,setPeriod]=useState(30),[tab,setTab]=useState('Due soon'),[range,setRange]=useState(null),[draft,setDraft]=useState({from:'',to:''}),[dateError,setDateError]=useState(''),[detail,setDetail]=useState(null);
+  const choosePeriod=days=>{setPeriod(days);setRange(null);setDateError('')};
+  const now=new Date(),today=dayKey(now),start=new Date(now);start.setDate(start.getDate()-period+1);start.setHours(0,0,0,0);
+  const from=range?.from||dayKey(start),to=range?.to||today;
+  const reportDate=value=>!value?'':String(value).length===10?value:dayKey(new Date(value));
+  const inRange=value=>{if(!value)return false;const key=reportDate(value);return key>=from&&key<=to};
+  const rangeLabel=`${from} — ${to}`;
+  const scoped=orders.filter(o=>inRange(o.created)), invoiced=scoped.filter(o=>o.invoice), periodBills=orders.filter(o=>o.invoice&&inRange(o.invoice.issuedAt||o.invoice.issued||o.created));
+  const active=orders.filter(o=>o.invoice&&o.status!=='Delivered'), approvals=orders.filter(o=>!o.invoice&&!o.quotationApproval),ready=orders.filter(o=>o.status==='Ready for delivery');
+  const due=orders.filter(o=>o.status!=='Delivered'&&o.due),overdue=due.filter(o=>o.due.slice(0,10)<today);
+  const navigate=(page,status='All orders',details={})=>{if(['Attendance','Stores','Expenses','Team & access','Offers & campaigns'].includes(page)){if(openModule)openModule(page);else setPage(page);return}setDetail({title:page==='Orders'?(status==='All orders'?'Order overview':status):page,page,status,...details})};
+  const goToPage=()=>{if(detail.storeId)setStore(detail.storeId);setFilter(detail.status||'All orders');setPage(detail.page);setDetail(null)};
+  const dayCount=Math.max(1,Math.round((new Date(to+'T12:00:00')-new Date(from+'T12:00:00'))/86400000)+1);
+  const bucketCount=Math.min(7,dayCount);
+  const buckets=Array.from({length:bucketCount},(_,i)=>{const begin=new Date(from+'T12:00:00'),end=new Date(from+'T12:00:00');begin.setDate(begin.getDate()+Math.floor(i*dayCount/bucketCount));end.setDate(end.getDate()+Math.floor((i+1)*dayCount/bucketCount)-1);const a=dayKey(begin),b=dayKey(end);return {from:a,to:b,label:end.toLocaleDateString('en-IN',{day:'numeric',month:'short'}),value:periodBills.filter(o=>{const date=reportDate(o.invoice.issuedAt||o.invoice.issued||o.created);return date>=a&&date<=b}).reduce((sum,o)=>sum+o.amount,0)}});
+
+  const tabRows={'Due soon':due.filter(o=>o.due.slice(0,10)>=today&&deliveryUrgency(o.due)),'Overdue':overdue,'Quotations':approvals,'In progress':active,'Ready':ready};
+  const rows=(tabRows[tab]||[]).slice().sort((a,b)=>(a.due||'').localeCompare(b.due||'')).slice(0,5);
+  const stores=data.stores.filter(s=>store==='all'||s.id===store),activity=data.activity.filter(a=>(store==='all'||a.store===store)&&inRange(a.at)).slice(0,4);
+  const financial=isManager, craft=['Tailor','Karigar'].includes(user.role);
+  const popupRows=detail?(detail.page==='Billing & payments'?(detail.paymentKind?invoiced:orders.filter(o=>o.invoice&&inRange(o.invoice.issuedAt||o.created))):orders).filter(o=>(!detail.paymentKind||(detail.paymentKind==='received'?o.paid>0:o.amount>o.paid))&&(detail.page!=='Quotations'||!o.invoice&&!o.quotationApproval)&&(!detail.storeId||o.store===detail.storeId)&&(!detail.status||detail.status==='All orders'||o.status===detail.status)&&(!detail.from||reportDate(detail.dateBasis==='created'?o.created:o.invoice?.issuedAt||o.created)>=detail.from)&&(!detail.to||reportDate(detail.dateBasis==='created'?o.created:o.invoice?.issuedAt||o.created)<=detail.to)&&(!detail.kind|| (detail.kind==='In progress'? !['Awaiting approval','Delivered'].includes(o.status):detail.kind==='Overdue'?o.status!=='Delivered'&&o.due?.slice(0,10)<today:detail.kind==='Ready'?o.status==='Ready for delivery':o.status!=='Delivered'))):[];
+  return <><style>{pageStyles}</style><div className="dashboard">
+    <section className="dash-toolbar"><div><span className="dash-kicker"><i/>The atelier overview</span><h2>Your workspace overview</h2><p>{now.toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'long',timeZone:'Asia/Kolkata'})} · {store==='all'?'All stores':stores[0]?.name} · <span>{connected?'Updated live':'Reconnecting'}</span></p></div><div className="dash-toolbar-controls"><Select className="store-select" aria-label="Dashboard store" value={store} onChange={e=>setStore(e.target.value)}>{isOwner&&<option value="all">All stores</option>}{data.stores.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</Select><div className="dash-period" aria-label="Reporting period">{[7,30,90].map(days=><button key={days} className={!range&&period===days?'selected':''} aria-pressed={!range&&period===days} onClick={()=>choosePeriod(days)}>{days} days</button>)}</div></div></section>
+    <section className="dash-date-range"><div><strong>Reporting window</strong><p>Trends use order creation and invoice dates. Current module balances and worklists include older records.</p></div><form onSubmit={e=>{e.preventDefault();if(!draft.from||!draft.to||draft.from>draft.to){setDateError('Choose a start date on or before the end date.');return}setRange({...draft});setDateError('')}}><label>From<input type="date" aria-label="Dashboard from date" value={draft.from} max={draft.to||undefined} onChange={e=>setDraft({...draft,from:e.target.value})} required/></label><label>To<input type="date" aria-label="Dashboard to date" value={draft.to} min={draft.from||undefined} onChange={e=>setDraft({...draft,to:e.target.value})} required/></label><button className="secondary" type="submit">Apply range <Icon name="arrow" size={14}/></button></form>{dateError&&<FeedbackMessage>{dateError}</FeedbackMessage>}<span className="dash-range-label">{rangeLabel}</span></section>
+    <DashboardSummary from={from} to={to}/>
+    <div className="dash-grid"><DashboardAnalytics buckets={buckets} orders={scoped} invoices={periodBills} financial={financial} craft={craft} from={from} to={to} onExplore={(label,details={})=>navigate(financial?'Billing & payments':'Orders','All orders',{title:label,from,to,...details})}/>
+    <section className="dash-card"><header className="dash-card-header"><div><h2>Production pipeline</h2><p>Orders created in the selected reporting period</p></div><span className="dash-live"><i/>{scoped.filter(o=>o.status!=='Delivered').length} open</span></header><div className="dash-pipeline">{stages.filter(stage=>!craft||stage!=='Awaiting approval').map(stage=>{const count=scoped.filter(o=>o.status===stage).length;return <button className="dash-stage" key={stage} onClick={()=>navigate(stage==='Awaiting approval'?'Quotations':'Orders',stage,{from,to,dateBasis:'created'})}><span className="dash-stage-top"><span>{stage==='Awaiting approval'?'Quotation review':stage}</span><strong>{count} <span aria-hidden="true">↗</span></strong></span><span className="dash-stage-track"><i style={{width:`${count/Math.max(1,scoped.filter(o=>o.status!=='Delivered').length)*100}%`}}/></span></button>})}</div></section></div>
+    <div className="dash-grid"><section className="dash-card" id="atelier-worklist"><header className="dash-card-header dash-work-header"><div><h2>Your worklist</h2><p>The next orders that need a little attention</p></div><button className="text-button" onClick={()=>navigate('Orders')}>All orders <Icon name="arrow" size={14}/></button></header><div className="dash-tabs" role="group" aria-label="Worklist filter">{['Due soon','Overdue',...(!craft?['Quotations']:[]),'In progress','Ready'].map(name=><button key={name} aria-pressed={tab===name} className={(tab===name?'selected ':'')+(name==='Overdue'&&overdue.length?'urgency-tab':'')} onClick={()=>setTab(name)}>{name} <span className="dash-tab-count">{tabRows[name].length}</span></button>)}</div>{rows.length?rows.map(o=><button className={'dash-order '+(deliveryUrgency(o.due,o.status==='Delivered')?.tone||'')} key={o.id} onClick={()=>openOrder(o)}><span className="dash-initial">{o.customer?.slice(0,1)}</span><span className="dash-order-details"><strong>{o.customer}</strong><small>{o.id} · {o.garment} · {o.due?new Date(o.due.slice(0,10)+'T12:00:00').toLocaleDateString('en-IN',{day:'numeric',month:'short'}):'No due date'}</small></span><span className="dash-order-status">{o.status}</span><Icon name="chevron" size={16}/></button>):<div className="dash-empty"><Icon name="check" size={26}/><p>{tab==='Overdue'?'All caught up. No overdue deliveries.':`No ${tab.toLowerCase()} orders to show.`}</p></div>}<footer className="dash-footer"><span>Showing {rows.length} orders</span><span className="dash-live"><i/>Live updates</span></footer></section>
+    <section className="dash-card"><header className="dash-card-header"><div><h2>Store performance</h2><p>Current work across your locations</p></div>{isOwner&&<button className="text-button" onClick={()=>navigate('Stores')}>Manage <Icon name="arrow" size={14}/></button>}</header>{stores.length?stores.map(s=>{const list=orders.filter(o=>o.store===s.id);return <button className="dash-store" key={s.id} onClick={()=>navigate('Orders','All orders',{title:s.name,storeId:s.id})}><span className="dash-store-top"><strong>{s.name}</strong><Icon name="arrow" size={16}/></span><span className="dash-store-stats"><span><b>{list.filter(o=>o.status!=='Delivered').length}</b>Open orders</span><span><b>{data.employees.filter(e=>e.store===s.id).length}</b>Team members</span><span><b>{list.filter(o=>o.status==='Ready for delivery').length}</b>Ready</span></span></button>}):<div className="dash-empty"><Icon name="store" size={28}/><p>Create your first store to bring your team and orders together.</p>{isOwner&&<button className="secondary" onClick={()=>navigate('Stores')}>Set up a store <Icon name="arrow" size={15}/></button>}</div>}</section></div>
+    <section className="dash-card"><header className="dash-card-header"><div><h2>Latest activity</h2><p>Real changes from your team</p></div><div className="dash-quick">{isManager&&<button className="secondary" onClick={()=>navigate('Attendance')}><Icon name="users" size={15}/>Attendance</button>}</div></header>{activity.length?activity.map((a,i)=><div className="dash-activity" key={i}><i/><div><p>{a.text}</p><time dateTime={a.at}>{new Date(a.at).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})}</time></div></div>):<p className="dash-chart-note">No activity yet. New quotations, billing and production changes will appear here.</p>}</section>
+  </div>{detail&&<Modal title={detail.title} wide onClose={()=>setDetail(null)}><p className="modal-intro">{detail.from||detail.to?rangeLabel:'Current records'} · {popupRows.length} matching orders</p><div className="dash-popup-stats"><div><span>Orders</span><strong>{popupRows.length}</strong></div><div><span>{financial?'Order value':'Open work'}</span><strong>{financial?money(popupRows.reduce((sum,o)=>sum+o.amount,0)):popupRows.filter(o=>o.status!=='Delivered').length}</strong></div>{financial&&<div><span>Balance due</span><strong>{money(popupRows.reduce((sum,o)=>sum+Math.max(0,o.amount-o.paid),0))}</strong></div>}</div><div className="dash-popup-list">{popupRows.length?popupRows.map(o=><button className={'dash-order '+(deliveryUrgency(o.due,o.status==='Delivered')?.tone||'')} key={o.id} onClick={()=>{setDetail(null);openOrder(o)}}><span className="dash-initial">{o.customer?.slice(0,1)}</span><span className="dash-order-details"><strong>{o.customer}</strong><small>{o.id} · {o.garment} · {o.status}</small></span>{financial&&<strong>{money(o.amount)}</strong>}<Icon name="chevron" size={16}/></button>):<div className="dash-empty"><Icon name="orders"/><p>No matching orders in this date range.</p></div>}</div><div className="dash-popup-actions"><button className="secondary" onClick={()=>setDetail(null)}>Back to dashboard</button><button className="primary" onClick={goToPage}>Open {detail.page.toLowerCase()} <Icon name="arrow" size={16}/></button></div></Modal>}</>;
 }

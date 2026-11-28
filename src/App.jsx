@@ -1,3 +1,14 @@
+import LoginApprovalsNotice from './components/LoginApprovalsNotice';
+import {flushSync} from 'react-dom';
+import ExpensesPage from './pages/ExpensesPage';
+import CustomerJourney from './components/CustomerJourney';
+import {FeedbackMessage,FeedbackToast} from './components/Feedback';
+import Select from './components/Select';
+import DeveloperPage from './pages/DeveloperPage';
+import {deliveryUrgency} from './lib/delivery';
+import {matchesOrderSearch} from './lib/search';
+import { RequiredPasswordChange } from './components/PasswordForm';
+import DeliveryMark, { DeliveryStyles } from './components/DeliveryMark';
 import AttendancePage from './pages/AttendancePage';
 import WhatsAppDialog from './components/dialogs/WhatsAppDialog';
 import ShareOfferDialog from './components/dialogs/ShareOfferDialog';
@@ -12,14 +23,13 @@ import StoreDialog from './components/dialogs/StoreDialog';
 import OfferDialog from './components/dialogs/OfferDialog';
 import TrackingDialog from './components/dialogs/TrackingDialog';
 import NotificationsDialog from './components/dialogs/NotificationsDialog';
-import SettingsDialog from './components/dialogs/SettingsDialog';
 import ProfileDialog from './components/dialogs/ProfileDialog';
 import ReferenceUploadPage from './pages/ReferenceUploadPage';
 import PublicTrackingPage from './pages/PublicTrackingPage';
 import LoginPage from './pages/LoginPage';
 import { useEffect, useState } from 'react';
-import { Icon, Brand, Status, Modal, Field, SharedStyles } from './components/ui';
-import { money, date, stages } from './lib/format';
+import { Icon, Brand, Status, Field, SharedStyles } from './components/ui';
+import { money, date } from './lib/format';
 import { api } from './lib/api';
 import { WorkspaceContext } from './context/WorkspaceContext';
 import PublicOfferPage from './pages/PublicOfferPage';
@@ -31,34 +41,43 @@ import StoresPage from './pages/StoresPage';
 import TeamPage from './pages/TeamPage';
 import OffersPage from './pages/OffersPage';
 export default function App() {
-  return <><WorkspaceStyles /><SharedStyles /><AtelierApp /></>;
+  return <><WorkspaceStyles /><SharedStyles /><DeliveryStyles /><AtelierApp /></>;
 }
 function AtelierApp() {
+  const [collapsedGroups,setCollapsedGroups]=useState({});
+  const [sidebarCollapsed,setSidebarCollapsed]=useState(false),[mobileOpen,setMobileOpen]=useState(false);
+  const [isMobile,setIsMobile]=useState(()=>window.matchMedia('(max-width:700px)').matches);
+  useEffect(()=>{const query=window.matchMedia('(max-width:700px)');const update=()=>{setIsMobile(query.matches);if(!query.matches)setMobileOpen(false)};query.addEventListener('change',update);return()=>query.removeEventListener('change',update)},[]);
+  useEffect(()=>{if(!mobileOpen)return;const previous=document.body.style.overflow;document.body.style.overflow='hidden';const close=e=>{if(e.key==='Escape')setMobileOpen(false)};window.addEventListener('keydown',close);return()=>{document.body.style.overflow=previous;window.removeEventListener('keydown',close)}},[mobileOpen]);
+  const toggleSidebar=()=>{if(window.matchMedia('(max-width:700px)').matches)setMobileOpen(v=>!v);else setSidebarCollapsed(v=>!v)};
   const [user, setUser] = useState(null),
     [data, setData] = useState(null),
     [page, setPage] = useState('Overview'),
-    [store, setStore] = useState('all'),
+    [moduleSection,setModuleSection] = useState(''),
+    [selectedStore, setStore] = useState('all'),
     [search, setSearch] = useState(''),
     [filter, setFilter] = useState('All orders'),
     [modal, setModal] = useState(null),
     [selected, setSelected] = useState(null),
-    [toast, setToast] = useState(''),
+    [toast, setToast] = useState(null),
     [connected, setConnected] = useState(false),
     [team, setTeam] = useState([]),
     [pin, setPin] = useState(''),
-    [loginId, setLoginId] = useState('e1'),
+    [loginId, setLoginId] = useState(''),
     [error, setError] = useState(''),
     [track, setTrack] = useState(new URLSearchParams(location.search).get('code')||''),
     [result, setResult] = useState(null),
+    [trackedCode,setTrackedCode]=useState(''),
     [busy, setBusy] = useState(false);
+  const store=user?.role==='Owner'?selectedStore:(user?.store||'all');
   const params = new URLSearchParams(location.search),
     upload = params.get('reference'),
     publicView = params.has('track');
   useEffect(() => {
-    if (!publicView || !result) return;
-    const timer = setInterval(() => api('public?code=' + encodeURIComponent(track)).then(setResult).catch(() => {}), 5000);
+    if (!publicView || !trackedCode) return;
+    const timer = setInterval(() => api('public?code=' + encodeURIComponent(trackedCode)).then(setResult).catch(() => {}), 5000);
     return () => clearInterval(timer);
-  }, [publicView, track, !!result]);
+  }, [publicView, trackedCode]);
   useEffect(() => {
     api('team').then(setTeam).catch(() => {});
     api('me').then(setUser).catch(() => {});
@@ -73,7 +92,7 @@ function AtelierApp() {
     return () => window.removeEventListener('atelier-session-expired', expireSession);
   }, []);
   useEffect(() => {
-    if (!user) return;
+    if (!user||user.mustChangePassword||user.role==='Developer') return;
     const es = new EventSource('/api/events');
     es.onmessage = e => {
       setData(JSON.parse(e.data));
@@ -84,11 +103,11 @@ function AtelierApp() {
   }, [user]);
   useEffect(() => {
     if (toast) {
-      const t = setTimeout(() => setToast(''), 4500);
+      const t = setTimeout(() => setToast(null), toast.type==='error'?7000:4500);
       return () => clearTimeout(t);
     }
   }, [toast]);
-  const notify = m => setToast(m);
+  const notify = (message,type='success') => setToast({message,type});
   async function perform(path, body, done) {
     setBusy(true);
     setError('');
@@ -98,38 +117,46 @@ function AtelierApp() {
       return r;
     } catch (e) {
       setError(e.message);
-      notify(e.message);
+      notify(e.message,'error');
     } finally {
       setBusy(false);
     }
   }
   const sendWhatsApp=(order,kind='update')=>perform('whatsapp/send',{orderId:order.id,kind},()=>notify('Submitted to WhatsApp'));
-  const trackForm = <form onSubmit={e => {
+  const trackingLookup = <form onSubmit={e => {
     e.preventDefault();
-    setResult(null);
-    perform('public?code=' + encodeURIComponent(track), null, setResult);
-  }}><Field label="Your unique tracking number" placeholder="Your 16-character order code" value={track} onChange={e => setTrack(e.target.value)} required /><button className="primary full" disabled={busy}>Check my order <Icon name="arrow" /></button>{error && <p className="error">{error}</p>}{result && <div className="tracking-result"><span className="eyebrow">CRAFTED WITH CARE</span><h2>{result.garment}</h2><Status value={result.status} /><p>{result.store} · Expected {date(result.due)}</p><div className="timeline">{stages.map((s, i) => <div className={i <= stages.indexOf(result.status) ? 'complete' : ''} key={s}><i>{i < stages.indexOf(result.status) ? '✓' : i + 1}</i><span>{s}</span></div>)}</div></div>}</form>;
+    if(!publicView)setResult(null);
+    perform('public?code=' + encodeURIComponent(track), null, response=>{
+      const update=()=>{setResult(response);setTrackedCode(track)};
+      if(publicView&&document.startViewTransition&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches){
+        document.startViewTransition(()=>flushSync(update));
+      }else update();
+    });
+  }}><Field label="Your unique tracking number" placeholder="Your 16-character order code" value={track} onChange={e => setTrack(e.target.value)} required /><button className="primary full" disabled={busy}>Check my order <Icon name="arrow" /></button>{error && <FeedbackMessage>{error}</FeedbackMessage>}</form>;
+  const trackForm=<>{trackingLookup}{result && <div className="tracking-result"><span className="eyebrow">CRAFTED WITH CARE</span><h2>{result.garment}</h2><Status value={result.status} /><p>{result.store} · Expected {date(result.due)}</p><CustomerJourney key={trackedCode+result.status} status={result.status} garment={result.garment} outfits={result.outfits} history={result.history} customerView/></div>}</>;
   if(params.has('invoice'))return <InvoicePage token={params.get('invoice')}/>;
   if (params.has('offer')) return <PublicOfferPage id={params.get('offer')} />;
   if (upload) return <ReferenceUploadPage user={user} data={data} team={team} pin={pin} setPin={setPin} loginId={loginId} setLoginId={setLoginId} error={error} setError={setError} busy={busy} perform={perform} setUser={setUser} trackForm={trackForm} upload={upload} notify={notify} toast={toast} />;
-  if (publicView) return <PublicTrackingPage user={user} data={data} team={team} pin={pin} setPin={setPin} loginId={loginId} setLoginId={setLoginId} error={error} setError={setError} busy={busy} perform={perform} setUser={setUser} trackForm={trackForm} upload={upload} notify={notify} toast={toast} />;
+  if (publicView) return <PublicTrackingPage result={result} trackedCode={trackedCode} trackingLookup={trackingLookup} user={user} data={data} team={team} pin={pin} setPin={setPin} loginId={loginId} setLoginId={setLoginId} error={error} setError={setError} busy={busy} perform={perform} setUser={setUser} trackForm={trackForm} upload={upload} notify={notify} toast={toast} />;
   if (!user) return <LoginPage user={user} data={data} team={team} pin={pin} setPin={setPin} loginId={loginId} setLoginId={setLoginId} error={error} setError={setError} busy={busy} perform={perform} setUser={setUser} trackForm={trackForm} upload={upload} notify={notify} toast={toast} />;
+  if(user?.mustChangePassword)return <RequiredPasswordChange user={user} onChanged={setUser} onLogout={()=>{setUser(null);setData(null)}}/>;
+  if(user?.role==='Developer')return <DeveloperPage user={user} setUser={setUser} setData={setData}/>;
   if (!data) return <div className="loading"><Brand /><p>Opening your atelier…</p></div>;
-  const isManager = ['Owner', 'Manager'].includes(user.role),
+  const isManager = ['Owner', 'Cashier'].includes(user.role),
     isOwner = user.role === 'Owner';
-  const orders = data.orders.filter(o => (store === 'all' || o.store === store) && (!search || [o.customer, o.id, o.garment].join(' ').toLowerCase().includes(search.toLowerCase())));
+  const orders = data.orders.filter(o => (store === 'all' || o.store === store) && matchesOrderSearch(o,search,data.stores.find(s=>s.id===o.store)?.name));
   const active = orders.filter(o => o.status !== 'Delivered'),
     approvals = orders.filter(o => o.status === 'Awaiting approval'),
     ready = orders.filter(o => o.status === 'Ready for delivery'),
     balance = orders.reduce((s, o) => s + o.amount - o.paid, 0);
-  const nav = [['WORKSPACE', [['Overview', 'grid'], ['Orders', 'orders'], ['Quotations', 'bill'], ['Customers', 'users'], ['Billing & payments', 'wallet']]], ['MANAGEMENT', [['Stores', 'store'], ['Attendance', 'users'], ['Team & access', 'users'], ['Offers & campaigns', 'tag']]]];
+  const nav = [['WORKSPACE', [['Overview', 'grid'], ['Orders', 'orders'], ['Quotations', 'bill'], ['Customers', 'users'], ['Billing & payments', 'wallet']]], ['MANAGEMENT', [['Stores', 'store'], ['Attendance', 'users'], ['Expenses', 'wallet'], ['Team & access', 'users'], ['Offers & campaigns', 'tag']]]];
   const openOrder = o => {
       setSelected(o.id);
       setModal('order');
       setError('');
     },
     current = data.orders.find(o => o.id === selected);
-  const table = (rows, compact = false) => <div className="table-wrap"><table><thead><tr><th>ORDER / CUSTOMER</th><th>GARMENT</th><th>STORE</th><th>STATUS</th><th>DELIVERY</th>{!compact && <th>AMOUNT</th>}<th /></tr></thead><tbody>{rows.map(o => <tr key={o.id} onClick={() => openOrder(o)} tabIndex="0" onKeyDown={e => e.key === 'Enter' && openOrder(o)}><td><div className="customer-cell"><span className={'avatar color-' + o.customer.length % 4}>{o.customer.split(' ').map(n => n[0]).slice(0, 2).join('')}</span><div><strong>{o.customer}</strong><small>#{o.id}</small></div></div></td><td>{o.garment}</td><td><span className="store-label">{data.stores.find(s => s.id === o.store)?.name}</span></td><td><Status value={o.status} /></td><td className="date-cell">{date(o.due)}<small>2026</small></td>{!compact && <td><strong>{money(o.amount)}</strong></td>}<td><Icon name="chevron" size={16} /></td></tr>)}</tbody></table>{!rows.length && <div className="empty">No orders here yet. Create a quotation to begin.</div>}</div>;
+  const table = (rows, compact = false, emptyMessage = 'No orders here yet. Create a quotation to begin.') => <div className="table-wrap"><table><thead><tr><th>ORDER / CUSTOMER</th><th>GARMENT</th><th>STORE</th><th>STATUS</th><th>DELIVERY</th>{!compact && !['Tailor','Karigar'].includes(user.role) && <th>{page==='Quotations'?'QUOTATION AMOUNT':'AMOUNT'}</th>}<th /></tr></thead><tbody>{rows.map(o => <tr key={o.id} className={'urgency-row '+(deliveryUrgency(o.due,o.status==='Delivered')?.tone||'')} onClick={() => openOrder(o)} tabIndex="0" onKeyDown={e => e.key === 'Enter' && openOrder(o)}><td><div className="customer-cell"><span className={'avatar color-' + o.customer.length % 4}>{o.customer.split(' ').map(n => n[0]).slice(0, 2).join('')}</span><div><strong>{o.customer}</strong><small>#{o.id}</small></div></div></td><td>{o.garment}</td><td><span className="store-label">{data.stores.find(s => s.id === o.store)?.name}</span></td><td>{page==='Quotations'?<span className="role-pill">{o.invoice?'Billed · locked':'Awaiting billing'}</span>:<Status value={o.status}/>}</td><td className="date-cell"><DeliveryMark due={o.due} completed={o.status==='Delivered'}/></td>{!compact && !['Tailor','Karigar'].includes(user.role) && <td><strong>{money(page==='Quotations'?(o.quotationAmount??o.amount):o.amount)}</strong></td>}<td><Icon name="chevron" size={16} /></td></tr>)}</tbody></table>{!rows.length && <div className="empty">{emptyMessage}</div>}</div>;
   const workspace = {
     user,
     data,
@@ -148,6 +175,8 @@ function AtelierApp() {
     isOwner,
     table,
     setPage,
+    moduleSection,
+    openModule:(target,section='')=>{setModuleSection(section);setPage(target)},
     setStore,
     setModal,
     setSelected,
@@ -166,24 +195,26 @@ function AtelierApp() {
     connected,
     trackForm
   };
-  return <WorkspaceContext.Provider value={workspace}><div className="app-shell"><aside className="sidebar"><Brand /><div className="workspace-label"><span className="workspace-icon"><Icon name="store" size={17} /></span><div>Atelier workspace<small>{isOwner ? 'Owner workspace' : user.role + ' workspace'}</small></div><Icon name="down" size={14} /></div><nav>{nav.map(([title, items]) => <div className="nav-group" key={title}><span>{title}</span>{items.filter(([n]) => isManager || !['Billing & payments', 'Stores', 'Attendance', 'Team & access', 'Offers & campaigns'].includes(n)).map(([n, icon]) => <button key={n} className={page === n ? 'nav-item active' : 'nav-item'} onClick={() => {
-              setPage(n);
+  return <WorkspaceContext.Provider value={workspace}><div className={'app-shell '+(sidebarCollapsed?'sidebar-compact ':'')+(mobileOpen?'mobile-nav-open':'')}><button className="sidebar-backdrop" aria-label="Close navigation" onClick={()=>setMobileOpen(false)}/><aside id="workspace-navigation" className="sidebar" inert={isMobile&&!mobileOpen}><div className="sidebar-brand"><Brand /></div><div className="sidebar-scroll"><div className="workspace-label"><span className="workspace-icon"><Icon name="store" size={17} /></span><div>Atelier workspace<small>{isOwner ? 'Owner workspace' : user.role + ' workspace'}</small></div><Icon name="down" size={14} /></div><nav>{nav.map(([title, items]) => <div className="nav-group" key={title}><button className="nav-group-toggle" aria-label={title==='WORKSPACE'?'Toggle Workspace category':'Toggle Management category'} aria-expanded={!collapsedGroups[title]} onClick={()=>setCollapsedGroups(previous=>({...previous,[title]:!previous[title]}))}><span>{title}</span><Icon name="chevron" size={13}/></button><div className="nav-group-content" hidden={!!collapsedGroups[title]&&!(sidebarCollapsed&&!isMobile)}>{items.filter(([n]) => (!['Tailor','Karigar'].includes(user.role)||!['Customers','Quotations'].includes(n)) && (isManager || !['Billing & payments', 'Stores', 'Attendance', 'Expenses', 'Team & access', 'Offers & campaigns'].includes(n))).map(([n, icon]) => <button key={n} title={n} aria-label={n} className={page === n ? 'nav-item active' : 'nav-item'} onClick={() => {
+              setModuleSection('');setPage(n);setMobileOpen(false);
               setSearch('');
               setFilter('All orders');
-            }}><Icon name={icon} size={19} />{n}{n === 'Quotations' && approvals.length > 0 && <b>{approvals.length}</b>}</button>)}</div>)}</nav><div className="sidebar-bottom"><div className="craft-note"><Icon name="scissors" size={21} /><h4>Made for your craft.</h4><p>A little more focus on what<br />you love. We’ll handle the rest.</p><span>THE ATELIER PROMISE <span>✧</span></span></div><button className="nav-item" onClick={() => setModal('settings')}><Icon name="settings" size={19} />Settings & help</button><button className="profile" onClick={() => setModal('profile')}><span className="avatar owner">{user.name[0]}</span><div><strong>{user.name}</strong><small>{user.role} · Anand’s Atelier</small></div><Icon name="down" size={14} /></button></div></aside>
-<div className="main-shell"><header className="topbar"><div className="breadcrumb">Workspace <Icon name="chevron" size={13} /><strong>{page}</strong></div><div className="top-actions"><button className="public-link" onClick={() => setModal('tracking')}><Icon name="link" size={16} />Customer tracking</button><span className={'live ' + (!connected ? 'offline' : '')}><i />{connected ? 'Live workspace' : 'Reconnecting'}</span><button className="notification icon-button" onClick={() => setModal('notifications')} aria-label="Notifications"><Icon name="bell" /><i /></button><button className="avatar owner small-avatar" aria-label="Your profile" onClick={() => setModal('profile')}>{user.name[0]}</button></div></header><main><div className="page-heading"><div><div className="eyebrow">YOUR ATELIER, AT A GLANCE</div><h1>{page === 'Overview' ? `Good morning, ${user.name.split(' ')[0]}.` : page}<span className="heading-dot">{page === 'Overview' ? '✧' : ''}</span></h1><p>{page === 'Overview' ? "A new day of beautiful possibilities. Here’s how your atelier is doing." : 'Thoughtfully organised. Beautifully in sync.'}</p></div><div className="page-actions"><select aria-label="Filter by store" value={store} onChange={e => setStore(e.target.value)}><option value="all">All stores</option>{data.stores.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select>{user.role !== 'Tailor' && <button className="primary" onClick={() => {
+            }}><Icon name={icon} size={19} /><span className="nav-label">{n}</span>{n === 'Quotations' && approvals.length > 0 && <b>{approvals.length}</b>}</button>)}</div></div>)}</nav><div className="sidebar-bottom"><button className="profile" aria-label="Your profile" title={user.name} onClick={() => setModal('profile')}><span className="avatar owner">{user.name[0]}</span><div><strong>{user.name}</strong><small>{user.role} · Anand’s Atelier</small></div><Icon name="down" size={14} /></button></div></div></aside>
+<div className="main-shell"><header className="topbar"><button className="navigation-toggle icon-button" aria-label="Toggle navigation" aria-controls="workspace-navigation" aria-expanded={isMobile?mobileOpen:!sidebarCollapsed} onClick={toggleSidebar}><Icon name="panel" size={19}/></button><div className="breadcrumb">Workspace <Icon name="chevron" size={13} /><strong>{page}</strong></div><div className="top-actions"><button className="public-link" onClick={() => setModal('tracking')}><Icon name="link" size={16} />Customer tracking</button><span className={'live ' + (!connected ? 'offline' : '')}><i />{connected ? 'Live workspace' : 'Reconnecting'}</span><button className="notification icon-button" onClick={() => setModal('notifications')} aria-label="Notifications"><Icon name="bell" /><i /></button><button className="avatar owner small-avatar" aria-label="Your profile" onClick={() => setModal('profile')}>{user.name[0]}</button></div></header><main><div className="page-heading"><div><div className="eyebrow">YOUR ATELIER, AT A GLANCE</div><h1>{page === 'Overview' ? `Good morning, ${user.name.split(' ')[0]}.` : page}<span className="heading-dot">{page === 'Overview' ? '✧' : ''}</span></h1><p>{page === 'Overview' ? "A new day of beautiful possibilities. Here’s how your atelier is doing." : 'Thoughtfully organised. Beautifully in sync.'}</p></div><div className="page-actions"><Select className="store-select" aria-label="Filter by store" value={store} onChange={e => setStore(e.target.value)}>{isOwner&&<option value="all">All stores</option>}{data.stores.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</Select>{page === 'Quotations' && !['Tailor','Karigar'].includes(user.role) && <button className="primary" onClick={() => {
                 setError('');
                 setModal('new');
               }}><Icon name="plus" size={18} />New quotation</button>}</div></div>
 {page === 'Overview' && <OverviewPage />}
-{['Orders', 'Quotations'].includes(page) && <OrdersPage />}
-{page === 'Customers' && <CustomersPage />}
+{(page==='Orders'||(page==='Quotations'&&!['Tailor','Karigar'].includes(user.role))) && <OrdersPage />}
+{page === 'Customers' && !['Tailor','Karigar'].includes(user.role) && <CustomersPage />}
 {page === 'Billing & payments' && <BillingPage />}
 {page === 'Stores' && <StoresPage />}
 {page === 'Attendance' && isManager && <AttendancePage />}
+{page === 'Expenses' && isManager && <ExpensesPage />}
 {page === 'Team & access' && <TeamPage />}
 {page === 'Offers & campaigns' && <OffersPage />}
-<footer className="page-footer"><span>ANAND’S ATELIER <span>·</span> Thoughtfully crafted, beautifully managed.</span><span><i className="tiny-live" />{connected ? 'All changes saved live' : 'Connecting to your atelier'}</span></footer></main></div>
+</main></div>
+<LoginApprovalsNotice key={user.id}/>
 {modal === 'new' && <QuotationDialog />}
 {modal === 'editQuotation' && current && !current.invoice && <QuotationDialog quotation={current}/> }
 {modal === 'customer' && current && <CustomerDialog />}
@@ -194,11 +225,11 @@ function AtelierApp() {
 {modal === 'offer' && <OfferDialog />}
 {modal === 'tracking' && <TrackingDialog />}
 {modal === 'notifications' && <NotificationsDialog />}
-{modal === 'settings' && <SettingsDialog />}
+
 {modal==='whatsapp'&&data.stores.some(s=>s.id===selected)&&<WhatsAppDialog/>}
 {modal==='shareOffer'&&data.offers.some(o=>o.id===selected)&&<ShareOfferDialog/>}
 {modal === 'profile' && <ProfileDialog />}
-{toast && <div className="toast" role="status"><Icon name="check" size={18} />{toast}<button onClick={() => setToast('')} aria-label="Dismiss"><Icon name="close" size={16} /></button></div>}
+{toast && <FeedbackToast key={toast.message+toast.type} {...toast} onClose={()=>setToast(null)}/>}
 </div></WorkspaceContext.Provider>;
 }
 

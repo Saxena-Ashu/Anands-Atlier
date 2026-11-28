@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import {createInvoice} from '../server/invoices.mjs';
 const stores = [{
   id: 's1',
   name: 'Banjara Hills',
@@ -28,17 +29,17 @@ export const seed = {
   }, {
     id: 'e2',
     name: 'Meera Kapoor',
-    role: 'Manager',
+    role: 'Cashier',
     store: 's1'
   }, {
     id: 'e3',
     name: 'Arjun Mehta',
-    role: 'Manager',
+    role: 'Cashier',
     store: 's2'
   }, {
     id: 'e4',
     name: 'Kavya Rao',
-    role: 'Manager',
+    role: 'Cashier',
     store: 's3'
   }, {
     id: 'e5',
@@ -53,7 +54,7 @@ export const seed = {
   }, {
     id: 'e7',
     name: 'Neha Singh',
-    role: 'Employee',
+    role: 'Sales Staff',
     store: 's1'
   }, {
     id: 'e8',
@@ -106,3 +107,8 @@ export const seed = {
     at: new Date().toISOString()
   }]
 };
+
+// Test fixtures explicitly create their own logins and issued bills. The server
+// never manufactures business records while loading a database.
+for(const employee of seed.employees)employee.pin='1234';
+for(const order of seed.orders)if(order.status!=='Awaiting approval')createInvoice(order,stores.find(store=>store.id===order.store),'Test fixture',seed);

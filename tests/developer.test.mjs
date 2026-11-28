@@ -1,0 +1,47 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {spawn} from 'node:child_process';
+test('User-ID authentication, developer isolation, master admins and protected backup operations',async()=>{
+ const directory=fs.mkdtempSync(path.join(os.tmpdir(),'atelier-developer-test-'));
+ const child=spawn(process.execPath,['server/index.mjs'],{env:{...process.env,STORAGE_DRIVER:'json',NODE_ENV:'test',DATA_DIR:directory,PORT:'3111',OWNER_PIN:'admin123',DEVELOPER_PASSWORD:'dev123'},stdio:['ignore','pipe','pipe']});
+ const ready=new Promise((resolve,reject)=>{child.stdout.on('data',d=>{if(d.toString().includes('http://'))resolve()});child.stderr.on('data',d=>reject(Error(d.toString())));child.on('error',reject)});
+ const call=async(p,body,cookie)=>{const r=await fetch('http://127.0.0.1:3111/api/'+p,{method:body?'POST':'GET',headers:{...(body?{'Content-Type':'application/json'}:{}),...(cookie?{Cookie:cookie}:{})},body:body?JSON.stringify(body):undefined});return {status:r.status,data:await r.json(),cookie:r.headers.get('set-cookie')?.split(';')[0]}};
+ try{
+  await ready;
+  const dev=await call('login',{username:'developer',password:'dev123'});
+  assert.equal((await call('login',{username:'Admin',password:'admin123'})).status,401);
+  assert.equal((await call('master-admins',{name:'Admin',username:'Admin',password:'admin123',phone:'+919999999998'},dev.cookie)).status,200);
+  const admin=await call('login',{username:'Admin',password:'admin123'});
+  assert.equal(admin.status,200);assert.equal(dev.status,200);assert.equal(dev.data.role,'Developer');
+  assert.equal((await call('developer/stats',null,admin.cookie)).status,403);assert.equal((await call('developer/stats')).status,401);
+  const data=(await call('data',null,admin.cookie)).data;assert.equal(data.employees.length,1);assert.ok(!JSON.stringify(data).includes('Developer'));
+  assert.equal((await call('team')).data.length,0);
+  assert.equal((await call('developer/database?collection=employees',null,admin.cookie)).status,403);
+  const explorer=await call('developer/database?collection=employees',null,dev.cookie);assert.equal(explorer.status,200);assert.equal(explorer.data.records.length,2);assert.ok(explorer.data.records.every(e=>e.pinHash==='[hidden]'));assert.ok(explorer.data.collections.some(c=>c.name==='orders'));
+  const search=await call('developer/database?collection=employees&search=developer',null,dev.cookie);assert.equal(search.data.matched,1);assert.equal((await call('developer/database?collection=not-a-collection',null,dev.cookie)).status,404);
+  assert.equal((await call('employees/edit',{id:'developer',name:'Hacked',role:'Cashier',store:'all'},admin.cookie)).status,404);
+  assert.equal((await call('employees/delete',{id:'developer'},admin.cookie)).status,404);
+  assert.equal((await call('employees/phone',{id:'developer',phone:'+919999999997'},admin.cookie)).status,404);
+  const master=await call('master-admins',{name:'Test Master',username:'test-master',password:'Password123!',phone:'+91 99999 99997'},dev.cookie);assert.equal(master.status,200);assert.equal(master.data.role,'Owner');assert.equal(master.data.phone,'919999999997');
+  assert.equal((await call('master-admins',{name:'Invalid',username:'invalid-phone',password:'Password123!',phone:'invalid'},dev.cookie)).status,400);
+  assert.equal((await call('master-admins',{name:'Short',username:'short-phone',password:'Password123!',phone:'+91843936407'},dev.cookie)).status,400);
+  assert.equal((await call('employees/edit',{id:master.data.id,name:'Test Master',phone:'+91843936407'},admin.cookie)).status,400);
+  assert.equal((await call('profile/phone',{phone:'+91843936407',currentPassword:'admin123'},admin.cookie)).status,400);
+  const fromAdmin=await call('master-admins',{name:'Admin Created',username:'admin-created',password:'Password123!',phone:'+919999999996'},admin.cookie);assert.equal(fromAdmin.status,403);
+  assert.equal((await call('login',{username:'admin-created',password:'Password123!'})).status,401);
+  assert.equal((await call('master-admins',null,dev.cookie)).data.length,2);
+  const backup=await call('developer/backup',{},dev.cookie);assert.equal(backup.status,200);
+  assert.equal((await call('developer/backup/download?id='+backup.data.id,null,admin.cookie)).status,403);
+  assert.equal((await call('developer/backup/download?id='+backup.data.id,null,dev.cookie)).data.database.employees.length,3);
+  assert.equal((await call('developer/backup/delete',{id:backup.data.id,confirm:backup.data.id,currentPassword:'wrong'},dev.cookie)).status,400);
+  assert.equal((await call('developer/backup/delete',{id:backup.data.id,confirm:backup.data.id,currentPassword:'dev123'},dev.cookie)).status,200);
+  assert.equal((await call('account/update',{username:'dev-renamed',currentPassword:'dev123'},dev.cookie)).status,200);
+  assert.equal((await call('login',{username:'developer',password:'dev123'})).status,401);
+  assert.equal((await call('login',{username:'dev-renamed',password:'dev123'})).status,200);
+  assert.equal((await call('developer/erase',{confirm:'ERASE BUSINESS DATA',currentPassword:'dev123'},dev.cookie)).status,200);
+  const stats=await call('developer/stats',null,dev.cookie);assert.equal(stats.data.counts.orders,0);assert.equal(stats.data.counts.masterAdmins,2);
+ }finally{child.kill();if(child.exitCode===null)await new Promise(resolve=>child.once('exit',resolve));if(path.dirname(directory)===os.tmpdir()&&path.basename(directory).startsWith('atelier-developer-test-'))fs.rmSync(directory,{recursive:true,force:true})}
+});

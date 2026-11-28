@@ -1,0 +1,18 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {customerDirectory,customerMatches,applyCustomerMeasurements,customerMeasurements} from '../src/lib/customer-directory.js';
+test('Customer suggestions deduplicate visits, retain saved details and respect the selected store',()=>{
+ const orders=[{id:'old',store:'s1',customer:'Asha',phone:'+91 99999 99999',customerAddress:'Civil Lines',customerGstin:'GST',created:'2026-10-01',status:'Delivered'},{id:'new',store:'s1',customer:'ASHA',phone:'+919999999999',created:'2026-11-23',status:'Cutting'},{id:'same-phone',store:'s1',customer:'Ravi',phone:'+919999999999',customerAddress:'Station Road',created:'2026-11-22',status:'Delivered'},{id:'other-store',store:'s2',customer:'Private client',phone:'+918888888888',created:'2026-11-23',status:'Cutting'}];
+ const directory=customerDirectory(orders,'s1');assert.equal(directory.length,2);const asha=directory.find(c=>c.name==='ASHA');assert.equal(asha.orders,2);assert.equal(asha.activeOrders,1);assert.equal(asha.address,'Civil Lines');assert.equal(asha.gstin,'GST');assert.equal(customerMatches(directory,'asha','name')[0].id,asha.id);assert.equal(customerMatches(directory,'9999999999','phone').length,2);assert.equal(customerMatches(directory,'civil','address')[0].id,asha.id);assert.equal(customerMatches(directory,'private').length,0);assert.equal(directory.filter(c=>c.activeOrders>0).length,1);
+});
+
+test('All-store directory includes customers across the supplied records and tracks their stores',()=>{
+ const orders=[{id:'a',store:'s1',customer:'Asha',phone:'+919999999999',created:'2026-11-21',status:'Cutting'},{id:'b',store:'s2',customer:'Ravi',phone:'+918888888888',created:'2026-11-22',status:'Cutting'},{id:'c',store:'s2',customer:'Asha',phone:'+919999999999',created:'2026-11-23',status:'Delivered'}];
+ const all=customerDirectory(orders,'all');assert.equal(all.length,2);assert.deepEqual(all.find(c=>c.name==='Asha').stores,['s2','s1']);assert.equal(all.find(c=>c.name==='Asha').activeOrders,1);
+ const sales=customerDirectory([orders[0]],'all');assert.equal(sales.length,1);assert.equal(customerMatches(sales,'Ravi').length,0);
+});
+
+test('Saved customer measurements use the latest correction per outfit, preserve units and never copy prices or another customer measurements',()=>{
+ const orders=[{id:'old',customer:'Asha',phone:'+919999999999',store:'s1',created:'2026-10-01',measurementsUpdatedAt:'2026-11-25',outfitItems:[{description:'Kurta',measurements:{Chest:42},measurementUnit:'in',rate:500}]},{id:'new',customer:'Asha',phone:'+919999999999',store:'s1',created:'2026-11-22',outfitItems:[{description:'kurta',measurements:{Chest:40},measurementUnit:'in'},{description:'Coat',measurements:{Chest:105},measurementUnit:'cm'}]},{id:'private',customer:'Other',phone:'+918888888888',store:'s2',created:'2026-11-23',measurements:{Waist:90},garment:'Trousers'}];
+ const customer=customerDirectory(orders,'s1')[0];assert.equal(customer.measurementProfiles.length,2);assert.equal(customerMeasurements(customer,' KURTA ').measurements.Chest,42);
+ const items=applyCustomerMeasurements([{id:'blank',description:'',measurements:{}}],customer);assert.equal(items.length,2);assert.equal(items[0].rate,0);assert.equal(items[0].quantity,1);assert.equal(items[1].measurementUnit,'cm');items[0].measurements.Chest=99;assert.equal(customer.measurementProfiles[0].measurements.Chest,42);
+ const switched=applyCustomerMeasurements([{id:'a',description:'Unrelated item',measurements:{Chest:99}}],customer);assert.deepEqual(switched[0].measurements,{});assert.ok(!JSON.stringify(customer).includes('Trousers'));
+});

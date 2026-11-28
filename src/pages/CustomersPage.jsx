@@ -1,3 +1,4 @@
+import {matchesOrderSearch} from '../lib/search';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { Icon } from '../components/ui';
 import { money } from '../lib/format';
@@ -52,17 +53,17 @@ export default function CustomersPage() {
   const {
     search,
     setSearch,
-    orders,
+    data, store,
     setModal,
     setSelected
   } = useWorkspace();
   const groups = new Map();
-  for (const order of orders) {
+  for (const order of data.orders.filter(o=>store==='all'||o.store===store)) {
     const key = order.store + ':' + (order.phone?.replace(/\D/g, '') || order.id);
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push(order);
   }
-  return <><style>{pageStyles}</style><section className="panel"><div className="section-heading"><div><h2>People behind the perfect fit</h2><p>Customer history, measurements, and every creation.</p></div><label className="search-field"><Icon name="search" /><input placeholder="Find a customer" value={search} onChange={e => setSearch(e.target.value)} /></label></div><div className="customer-grid">{[...groups].map(([key, os]) => {
+  return <><style>{pageStyles}</style><section className="panel"><div className="section-heading"><div><h2>People behind the perfect fit</h2><p>Customer history, measurements, and every creation.</p></div><label className="search-field"><Icon name="search" /><input aria-label="Search customers" placeholder="Name, phone, order or customer details" value={search} onChange={e => setSearch(e.target.value)} /></label></div><div className="customer-grid">{[...groups].filter(([,os])=>os.some(o=>matchesOrderSearch(o,search,data.stores.find(s=>s.id===o.store)?.name))).map(([key, os]) => {
           const name = os[0].customer;
           return <button className="customer-card" key={key} onClick={() => {
             setSelected(os[0].id);

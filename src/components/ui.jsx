@@ -5,6 +5,9 @@ export function Icon({
   size = 20
 }) {
   const p = {
+    panel: 'M3 4h18v16H3zM9 4v16',
+    edit: 'M16 3l5 5M4 20l4-1L21 6l-4-4L4 15z',
+    trash: 'M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7',
     grid: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
     orders: 'M5 4h14v17H5zM9 2h6v5H9zM9 12h6m-6 4h4',
     scissors: 'M8 8 21 21M8 16 21 3M9 6a3 3 0 1 1-6 0 3 3 0 0 1 6 0M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0',
@@ -30,27 +33,25 @@ export function Icon({
   return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d={p[name] || p.grid} /></svg>;
 }
 export function Brand() {
-  return <div className="brand"><svg viewBox="0 0 110 62" className="sun"><g stroke="currentColor" strokeWidth="1.4">{Array.from({
-          length: 13
-        }, (_, i) => {
-          let a = Math.PI + i * Math.PI / 12;
-          return <path key={i} d={`M${55 + 27 * Math.cos(a)} ${57 + 27 * Math.sin(a)}L${55 + 50 * Math.cos(a)} ${57 + 50 * Math.sin(a)}`} />;
-        })}</g><path fill="currentColor" d="M31 57a24 24 0 0 1 48 0Z" /></svg><div>ANAND’S ATELIER</div><span>THE ART OF A PERFECT FIT</span></div>;
+  return <div className="brand"><img className="brand-logo" src="/brand/anands-atelier-logo.svg" alt="Anand’s Atelier" width="1190" height="455"/><img className="brand-mark" src="/brand/anands-atelier-mark.svg" alt="Anand’s Atelier" width="745" height="325"/><span>THE ART OF A PERFECT FIT</span></div>;
 }
 export function Status({
   value
 }) {
-  return <span className={'status status-' + stages.indexOf(value)}><i />{value}</span>;
+  const index=stages.indexOf(value),tone=index>1?index-1:index;
+  return <span className={'status status-' + tone}><i />{value}</span>;
 }
 export function Modal({
   title,
   children,
   onClose,
-  wide
+  wide,
+  className = ''
 }) {
-  const dialogRef=useRef(null), closeRef=useRef(onClose);closeRef.current=onClose;
-  useEffect(()=>{const previous=document.activeElement;const overflow=document.body.style.overflow;document.body.style.overflow='hidden';dialogRef.current?.querySelector('button,input,select,textarea,a[href]')?.focus();const listener=e=>{if(e.key==='Escape')closeRef.current();if(e.key==='Tab'){const nodes=[...dialogRef.current.querySelectorAll('button:not(:disabled),input:not(:disabled),select:not(:disabled),textarea:not(:disabled),a[href]')];const first=nodes[0],last=nodes.at(-1);if(e.shiftKey&&document.activeElement===first){e.preventDefault();last?.focus()}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first?.focus()}}};document.addEventListener('keydown',listener);return()=>{document.body.style.overflow=overflow;document.removeEventListener('keydown',listener);previous?.focus()}},[]);
-  return <div className="overlay" onMouseDown={e => e.target === e.currentTarget && onClose()}><section ref={dialogRef} role="dialog" aria-modal="true" aria-label={title} className={'modal ' + (wide ? 'wide' : '')}><header><div><span className="eyebrow">ANAND’S ATELIER</span><h2>{title}</h2></div><button className="icon-button" onClick={onClose} aria-label="Close"><Icon name="close" /></button></header>{children}</section></div>;
+  const dialogRef=useRef(null), closeRef=useRef(onClose);
+  useEffect(()=>{closeRef.current=onClose},[onClose]);
+  useEffect(()=>{const previous=document.activeElement;const overflow=document.body.style.overflow;document.body.style.overflow='hidden';dialogRef.current?.querySelector('button,input,select,textarea,a[href]')?.focus();const listener=e=>{if(e.key==='Escape')closeRef.current();if(e.key==='Tab'){const nodes=[...dialogRef.current.querySelectorAll('button:not(:disabled),input:not(:disabled),select:not(:disabled),textarea:not(:disabled),a[href]')].filter(node=>node.getClientRects().length>0);const first=nodes[0],last=nodes.at(-1);if(e.shiftKey&&document.activeElement===first){e.preventDefault();last?.focus()}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first?.focus()}}};document.addEventListener('keydown',listener);return()=>{document.body.style.overflow=overflow;document.removeEventListener('keydown',listener);previous?.focus()}},[]);
+  return <div className="overlay" onMouseDown={e => e.target === e.currentTarget && onClose()}><section ref={dialogRef} role="dialog" aria-modal="true" aria-label={title} className={'modal ' + (wide ? 'wide' : '') + ' ' + className}><header><div><span className="eyebrow">ANAND’S ATELIER</span><h2>{title}</h2></div><button className="icon-button" onClick={onClose} aria-label="Close"><Icon name="close" /></button></header>{children}</section></div>;
 }
 export function Field({
   label,
@@ -140,5 +141,16 @@ td .whatsapp-button {
   color:#839271}
 `;
 export function SharedStyles() {
-  return <style>{sharedStyles}</style>;
+  return <style>{sharedStyles + `
+html body, body *{color:#9c9563 !important}
+@media screen{html body .main-shell>main,html body .dev-content,html body .public-shell{padding-bottom:80px}}
+@media screen and (max-width:600px){html body .main-shell>main,html body .dev-content,html body .public-shell{padding-bottom:56px}}
+
+body .primary,body .nav-item.active,body .avatar{background:#edeadd !important;color:#9c9563 !important}
+body input::placeholder,body textarea::placeholder{color:#9c9563;opacity:.75}
+html body .error,html body .error *,html body .registered-phone-error{color:#b63730!important}
+html body select:is(.store-select,.analytics-select){appearance:none;-webkit-appearance:none;padding-right:44px!important;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%239c9563' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")!important;background-repeat:no-repeat!important;background-position:right 16px center!important;background-size:16px 16px!important}
+@media(forced-colors:active){html body select:is(.store-select,.analytics-select){appearance:auto;background-image:none!important}}
+
+`}</style>;
 }

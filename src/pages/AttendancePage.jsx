@@ -1,3 +1,6 @@
+import {FeedbackMessage} from '../components/Feedback';
+import Select from '../components/Select';
+import KarigarPaymentsPage, {AttendanceTabs} from './KarigarPaymentsPage';
 import { useState } from 'react';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { Field } from '../components/ui';
@@ -15,11 +18,13 @@ const styles = `
 `;
 
 export default function AttendancePage() {
-  const { data, store, perform, busy, notify, error } = useWorkspace();
+  const { data, store, perform, busy, notify, error, isOwner, moduleSection } = useWorkspace();
+  const [section,setSection]=useState(isOwner&&moduleSection==='karigar'?'karigar':'attendance');
   const [selectedStore, setStore] = useState(store === 'all' ? data.stores[0]?.id : store);
   const [day, setDay] = useState(today);
   const [month, setMonth] = useState(() => today().slice(0, 7));
   const [draft, setDraft] = useState({});
+  const [editing, setEditing] = useState({});
   const [workingDays, setWorkingDays] = useState('');
   const [salaries, setSalaries] = useState({});
   const employees = data.employees.filter(employee => employee.store === selectedStore && employee.role !== 'Owner');
@@ -31,30 +36,32 @@ export default function AttendancePage() {
     const entries = draft;
     perform('attendance', { store: selectedStore, date: day, entries }, () => {
       setDraft({});
+      setEditing({});
       notify('Daily attendance saved');
     });
   }
-  return <><style>{styles}</style>
+  if(section==='karigar'&&isOwner)return <><AttendanceTabs active={section} onChange={setSection} owner={isOwner}/><KarigarPaymentsPage/></>;
+  return <><AttendanceTabs active={section} onChange={setSection} owner={isOwner}/><style>{styles}</style>
     <section className="panel">
-      <div className="section-heading"><div><h2>Daily attendance</h2><p>Mark attendance by store and date.</p></div></div>
+      <div className="section-heading"><div><h2>Daily attendance</h2><p>Mark attendance by store and date. Owners can edit today’s saved attendance.</p></div></div>
       <form onSubmit={save}>
         <div className="attendance-controls">
-          <Field label="Store"><select value={selectedStore || ''} onChange={event => { setStore(event.target.value); setDraft({}); }}>
+          <Field label="Store"><Select value={selectedStore || ''} onChange={event => { setStore(event.target.value); setDraft({}); setEditing({}); }}>
             {data.stores.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
-          </select></Field>
-          <Field label="Attendance date" type="date" value={day} max={today()} required onChange={event => { setDay(event.target.value); setDraft({}); }} />
+          </Select></Field>
+          <Field label="Attendance date" type="date" value={day} max={today()} required onChange={event => { setDay(event.target.value); setDraft({}); setEditing({}); }} />
         </div>
-        <div className="table-wrap"><table><thead><tr><th>Employee</th><th>Role</th><th>Attendance</th></tr></thead><tbody>
+        <div className="table-wrap"><table><thead><tr><th>Employee</th><th>Role</th><th>Attendance</th>{isOwner&&day===today()&&<th>Actions</th>}</tr></thead><tbody>
           {employees.map(employee => <tr key={employee.id}><td>{employee.name}</td><td>{employee.role}</td><td>
-            <select className="attendance-select" aria-label={employee.name + ' attendance'} value={draft[employee.id] ?? daily.find(record => record.employee === employee.id)?.status ?? ''} onChange={event => setDraft({ ...draft, [employee.id]: event.target.value })}>
+            <Select disabled={isOwner&&day===today()&&daily.some(record=>record.employee===employee.id)&&!editing[employee.id]} className="attendance-select" aria-label={employee.name + ' attendance'} value={draft[employee.id] ?? daily.find(record => record.employee === employee.id)?.status ?? ''} onChange={event => setDraft({ ...draft, [employee.id]: event.target.value })}>
               <option value="">Unmarked</option>{statuses.map(status => <option key={status}>{status}</option>)}
-            </select>
-          </td></tr>)}
+            </Select>
+          </td>{isOwner&&day===today()&&<td>{daily.some(record=>record.employee===employee.id)&&<button type="button" className="text-button" onClick={()=>setEditing({...editing,[employee.id]:true})}>{editing[employee.id]?'Editing':'Edit attendance'}</button>}</td>}</tr>)}
         </tbody></table></div>
         <div className="attendance-footer">
-          {error && <p className="error" role="alert">{error}</p>}
+          {error && <FeedbackMessage>{error}</FeedbackMessage>}
           {!employees.length && <p>No employees are assigned to this store.</p>}
-          <button className="primary" disabled={busy || !Object.keys(draft).length}>Save attendance</button>
+          <button className="primary" disabled={busy || !Object.keys(draft).length}>{Object.keys(editing).length?'Save attendance changes':'Save attendance'}</button>
         </div>
       </form>
     </section>
