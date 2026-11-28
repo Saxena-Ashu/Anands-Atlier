@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: anands-atlier-api
+    name: anands-atlier
     runtime: docker
     dockerfilePath: ./Dockerfile
     healthCheckPath: /api/health

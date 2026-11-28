@@ -1,5 +1,33 @@
 import {MongoClient, GridFSBucket} from 'mongodb';
 
+export function mongoConnectionError(error){
+  const causes=[],seen=new Set();
+  function visit(value,depth=0){
+    if(!value||typeof value!=='object'||seen.has(value)||depth>5)return;
+    seen.add(value);causes.push(value);
+    visit(value.cause,depth+1);visit(value.reason,depth+1);
+    if(value.servers instanceof Map)for(const server of value.servers.values())visit(server.error,depth+1);
+  }
+  visit(error);
+  const matches=(codes,pattern)=>causes.some(cause=>codes.includes(cause.code)||pattern.test(String(cause.name||'')+' '+String(cause.codeName||'')+' '+String(cause.message||'')));
+  let category='CONNECTION_FAILED',hint='Check the Atlas cluster is running and the connection string points to that cluster.';
+  if(matches([18],/authenticationfailed|authentication failed|bad auth|unable to authenticate/i)){
+    category='AUTHENTICATION_FAILED';hint='Atlas rejected the database username/password. Verify the database user, URL-encode the password, and use the authSource supplied by Atlas.';
+  }else if(matches([13],/unauthorized|not authorized/i)){
+    category='DATABASE_PERMISSION_DENIED';hint='The database user needs read/write access to MONGODB_DB in this Atlas project.';
+  }else if(matches([],/MongoParseError|MongoInvalidArgumentError|invalid connection string|invalid scheme|URI malformed/i)){
+    category='INVALID_URI';hint='MONGODB_URI must be a complete mongodb+srv:// connection string, without quotes or placeholders, with its password URL-encoded.';
+  }else if(matches(['ENOTFOUND','ENODATA','EAI_AGAIN','ESERVFAIL','EREFUSED'],/querySrv|queryTxt|getaddrinfo|DNS/i)){
+    category='DNS_LOOKUP_FAILED';hint='The cluster hostname could not be resolved. Copy a fresh Drivers connection string from the correct Atlas cluster and check the cluster is active.';
+  }else if(matches(['CERT_HAS_EXPIRED','UNABLE_TO_VERIFY_LEAF_SIGNATURE','ERR_TLS_CERT_ALTNAME_INVALID'],/TLS|SSL|certificate/i)){
+    category='TLS_CONNECTION_FAILED';hint='The secure connection to Atlas failed. Check the cluster hostname and network path; certificate validation remains enabled.';
+  }else if(matches(['ETIMEDOUT','ECONNREFUSED','ECONNRESET','ENETUNREACH','EHOSTUNREACH'],/MongoServerSelectionError|MongoNetworkError|timed out|connection refused/i)){
+    category='NETWORK_UNREACHABLE';hint='No Atlas server could be reached. Check this cluster project allows every Render outbound IP range and the cluster is active.';
+  }
+  // Never expose the driver error, URI, username, password, or nested causes.
+  return Object.assign(Error(`MongoDB connection failed [${category}]. ${hint} No local database was used.`),{code:category});
+}
+
 // Existing workflows use an in-memory workspace. Persist changed records in one
 // Atlas transaction so a payment and its invoice cannot be committed separately.
 export function workspaceDocuments(state){
@@ -30,11 +58,14 @@ export function workspaceChanges(previous,next){
 }
 
 export async function connectMongoStorage(uri,databaseName='anands_atelier',options={}){
-  if(!uri||uri.includes('<db_password>')||uri.includes('\\<'))throw Error('Set MONGODB_URI to the complete MongoDB connection string, including its password.');
-  const client=options.client||new MongoClient(uri,{serverSelectionTimeoutMS:15000,maxPoolSize:10,appName:'AnandsAtelier'});
-  try{await client.connect()}catch{await client.close();throw Error('MongoDB connection failed. Check MONGODB_URI and Atlas network access. No local database was used.');}
+  if(typeof uri!=='string'||!uri.trim()||/[<>\s"']/.test(uri)||uri!==uri.trim())throw mongoConnectionError({name:'MongoParseError'});
+  let client;
+  try{
+    client=options.client||new MongoClient(uri,{serverSelectionTimeoutMS:15000,maxPoolSize:10,appName:'AnandsAtelier'});
+    await client.connect();
+  }catch(error){try{await client?.close()}catch{/* Retain the original diagnostic. */}throw mongoConnectionError(error)}
   const database=client.db(databaseName),meta=database.collection('atelier_metadata');
-  await meta.updateOne({_id:'workspace'},{$setOnInsert:{version:0,fields:{}}},{upsert:true});
+  try{await meta.updateOne({_id:'workspace'},{$setOnInsert:{version:0,fields:{}}},{upsert:true})}catch(error){await client.close();throw mongoConnectionError(error)}
   let version,previous;
   const state={},session=client.startSession();
   try{
@@ -47,7 +78,7 @@ export async function connectMongoStorage(uri,databaseName='anands_atelier',opti
       }
     },{readConcern:{level:'snapshot'},writeConcern:{w:'majority'}});
     previous=workspaceDocuments(state);
-  }catch(error){await client.close();throw error}finally{await session.endSession()}
+  }catch(error){await client.close();throw mongoConnectionError(error)}finally{await session.endSession()}
   const bucket=new GridFSBucket(database,{bucketName:'atelier_backups'});
   return {
     state,

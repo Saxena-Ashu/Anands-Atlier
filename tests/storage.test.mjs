@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
-import {connectMongoStorage,workspaceDocuments,workspaceChanges} from '../server/mongo-storage.mjs';
+import {connectMongoStorage,workspaceDocuments,workspaceChanges,mongoConnectionError} from '../server/mongo-storage.mjs';
 
 function fakeMongo(){
  let records=new Map();
@@ -56,4 +56,23 @@ test('Fresh startup creates only Developer, preserves changed credentials, and n
    state.employees[0].username='RenamedDeveloper';state.orders.push({id:'legacy',status:'Cutting',store:'missing-store',amount:100});fs.writeFileSync(file,JSON.stringify(state));
    const restarted=run();assert.equal(restarted.status,0,restarted.stderr);const second=JSON.parse(restarted.stdout);assert.equal(second.users.length,1);assert.equal(second.users[0].username,'RenamedDeveloper');assert.equal(second.orders[0].invoice,undefined);
  }finally{fs.rmSync(directory,{recursive:true,force:true})}
+});
+
+test('Mongo startup diagnostics distinguish configuration failures without leaking secrets',async()=>{
+ const secret='mongodb+srv://private-user:private-password@cluster.test/';
+ for(const [cause,category] of [
+  [{code:18,message:'bad auth '+secret},'AUTHENTICATION_FAILED'],
+  [{code:13,message:'not authorized '+secret},'DATABASE_PERMISSION_DENIED'],
+  [{name:'MongoParseError',message:secret},'INVALID_URI'],
+  [{code:'ENOTFOUND',message:secret},'DNS_LOOKUP_FAILED'],
+  [{code:'CERT_HAS_EXPIRED',message:secret},'TLS_CONNECTION_FAILED'],
+  [{name:'MongoServerSelectionError',message:secret},'NETWORK_UNREACHABLE'],
+  [{message:secret},'CONNECTION_FAILED']
+ ]){const error=mongoConnectionError(cause);assert.equal(error.code,category);assert.ok(error.message.includes(category));assert.ok(!error.message.includes('private-user'));assert.ok(!error.message.includes('private-password'));assert.equal(error.cause,undefined)}
+ const nested={name:'MongoServerSelectionError',reason:{servers:new Map([['host',{error:{cause:{code:'ENOTFOUND'}}}]])}};
+ assert.equal(mongoConnectionError(nested).code,'DNS_LOOKUP_FAILED');
+ let closed=false;
+ await assert.rejects(connectMongoStorage('mongodb://test','test',{client:{connect:async()=>{throw {code:18,message:secret}},close:async()=>{closed=true}}}),{code:'AUTHENTICATION_FAILED'});
+ assert.equal(closed,true);
+ await assert.rejects(connectMongoStorage('not-a-uri'),{code:'INVALID_URI'});
 });

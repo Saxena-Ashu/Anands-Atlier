@@ -40,7 +40,7 @@ For continuous business use choose an always-on Render plan. WhatsApp requires a
 
 Import the same GitHub repository as a **Vite** project. `vercel.json` configures the build and `dist` output.
 
-Update the backend hostname in the first `vercel.json` rewrite if Render assigns a name other than `anands-atlier-api.onrender.com`:
+Update the backend hostname in the first `vercel.json` rewrite if Render assigns a name other than `anands-atlier.onrender.com`:
 
 `/api/:path*` forwards to `https://YOUR-RENDER-SERVICE.onrender.com/api/:path*`.
 
