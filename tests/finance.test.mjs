@@ -14,6 +14,15 @@ await test('Store expenses and supplier billing preserve ledgers and staff priva
 const owner=(await call('login',{id:'e1',pin:'1234'})).cookie,cashier=(await call('login',{id:'e2',pin:'1234'})).cookie,other=(await call('login',{id:'e3',pin:'1234'})).cookie,sales=(await call('login',{id:'e7',pin:'1234'})).cookie,tailor=(await call('login',{id:'e5',pin:'1234'})).cookie;
 const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
 let expense,bill;
+await t.test('Incoming and outgoing payments preserve direction, payment mode and store permissions',async()=>{
+ const body={store:'s1',date:today,title:'Store receipt',category:'Other',amount:350,method:'Current Account',direction:'in'};
+ const received=await call('expenses',body,cashier);assert.equal(received.status,200);assert.equal(received.data.direction,'in');assert.equal(received.data.method,'Current Account');
+ assert.equal((await call('expenses',{...body,direction:'invalid'},cashier)).status,400);
+ assert.equal((await call('expenses',{...body,store:'s2'},cashier)).status,403);
+ const updated=await call('expenses',{...body,id:received.data.id,revision:received.data.revision,method:'CC'},cashier);assert.equal(updated.status,200);assert.equal(updated.data.direction,'in');
+ const outgoing=await call('expenses',{...body,direction:'out',method:'Cash'},cashier);assert.equal(outgoing.data.direction,'out');
+ await call('expenses/delete',{id:updated.data.id,revision:updated.data.revision},cashier);await call('expenses/delete',{id:outgoing.data.id,revision:outgoing.data.revision},cashier);
+});
 await t.test('Expense amounts are validated and store boundaries apply',async()=>{
  const body={store:'s1',date:today,title:'Store rent',category:'Rent',amount:12500,method:'Bank transfer',payee:'Landlord',reference:'RENT-01'};
  assert.equal((await call('expenses',body,sales)).status,403);assert.equal((await call('expenses',body,other)).status,403);

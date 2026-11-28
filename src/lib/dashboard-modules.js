@@ -4,7 +4,7 @@ const sum=(rows,value)=>rows.reduce((n,row)=>n+Math.round(Number(value(row)||0)*
 export function managementDashboard(data,orders,store,today,from,to,owner){
  const visible=rows=>(rows||[]).filter(r=>!r.deletedAt&&(store==='all'||r.store===store));
  const list=visible(orders),billed=list.filter(o=>o.invoice),quotes=list.filter(o=>!o.invoice),active=list.filter(o=>o.invoice&&o.status!=='Delivered');
- const expenses=visible(data.expenses),purchases=visible(data.purchases),employees=visible(data.employees).filter(e=>e.role!=='Owner'&&e.role!=='Developer');
+ const expenses=visible(data.expenses).filter(e=>e.direction!=='in'),purchases=visible(data.purchases),employees=visible(data.employees).filter(e=>e.role!=='Owner'&&e.role!=='Developer');
  const attendance=visible(data.attendance).filter(r=>r.date===today&&employees.some(e=>e.id===r.employee)),marked=new Set(attendance.map(r=>r.employee));
  const suppliers=supplierLedgers(data.suppliers||[],purchases,store),fees=owner?list.flatMap(o=>o.karigarPayments||[]):[];
  const overdue=list.filter(o=>o.status!=='Delivered'&&o.due?.slice(0,10)<today),ready=list.filter(o=>o.status==='Ready for delivery');

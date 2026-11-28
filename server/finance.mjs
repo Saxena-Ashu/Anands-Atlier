@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import {registeredPhoneNumber} from '../shared/phone.mjs';
 const categories=['Rent','Utilities','Transport','Maintenance','Staff costs','Other'];
-const methods=['CC','Online','Cash','UPI','Bank transfer','Card','Other'];
+const methods=['CC','Current Account','Online','Cash','UPI','Bank transfer','Card','Other'];
 const today=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
 const fail=(message,status=400)=>{throw Object.assign(Error(message),{status})};
 const text=(value,max=200)=>String(value??'').trim().slice(0,max);
@@ -103,7 +103,8 @@ export function createFinanceRoutes({db,broadcast}){
   }else{
    const title=text(body.title),amount=cents(body.amount);if(!title||amount<=0)fail('Enter an expense description and amount greater than zero');
    if(!categories.includes(body.category)||!methods.includes(body.method))fail('Select an expense category and payment method');
-   fields={title,amount:amount/100,category:body.category,method:body.method,payee:text(body.payee),reference:text(body.reference),notes:text(body.notes,1000)};
+   const direction=body.direction??existing?.direction??'out';if(!['in','out'].includes(direction))fail('Select Payment In or Payment Out');
+   fields={direction,title,amount:amount/100,category:body.category,method:body.method,payee:text(body.payee),reference:text(body.reference),notes:text(body.notes,1000)};
   }
   const record={...existing,...fields,store,date:recordDate,updatedAt:now,updatedBy:user.id,revision:(existing?.revision||0)+1};
   if(!existing)Object.assign(record,{id:crypto.randomUUID(),createdAt:now,createdBy:user.id});

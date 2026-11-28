@@ -1,5 +1,5 @@
 export const supplierNameKey=value=>String(value||'').trim().replace(/\s+/g,' ').toLocaleLowerCase();
-export const expensePayment=method=>method==='Card'?'CC':['UPI','Bank transfer'].includes(method)?'Online':method;
+export const expensePayment=method=>method==='Card'?'CC':['UPI','Bank transfer','Online'].includes(method)?'Current Account':method;
 export function supplierLedgers(profiles=[],bills=[],store='all'){
  const ledgers=new Map(),byName=new Map();
  for(const profile of profiles.filter(p=>!p.deletedAt&&(store==='all'||p.store===store))){const ledger={...profile,key:profile.id,bills:[]};ledgers.set(ledger.key,ledger);byName.set(profile.store+'|'+supplierNameKey(profile.name),ledger)}
