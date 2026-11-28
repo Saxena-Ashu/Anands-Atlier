@@ -43,6 +43,7 @@ pnpm-debug.log*
 .tmp*
 *.tmp
 .cache/
+tmp/
 
 # Local editor and OS files
 .vscode/*

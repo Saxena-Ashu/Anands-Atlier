@@ -1,9 +1,9 @@
 import {flushSync} from 'react-dom';
 import GarmentIllustration from './GarmentIllustration';
-import {customerStages,customerStatus} from '../../shared/outfit-progress.mjs';
+import {customerStages,customerStatus} from '../../../shared/outfit-progress.mjs';
 import {useState} from 'react';
-import {Icon} from './ui';
-import {stages} from '../lib/format';
+import {Icon} from '../ui';
+import {stages} from '../../lib/format';
 
 const styles=`
 .customer-journey{margin-top:24px}

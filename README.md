@@ -80,8 +80,19 @@ HTTP tests use temporary JSON databases with explicit test fixtures and do not c
 
 ## Source layout
 
-- `src/pages/` and `src/components/`: application UI, forms and public customer pages.
+- `src/pages/`: workspace modules and public customer pages.
+- `src/components/auth/`: account access and password forms.
+- `src/components/billing/`: invoice documents, final bills and customer receipts.
+- `src/components/common/`: shared feedback, phone and select controls; `ui.jsx` contains base UI primitives.
+- `src/components/customers/`, `dashboard/`, `developer/`: customer lookup, overview and developer tools.
+- `src/components/measurements/`, `production/`: outfit measurements, assignments and customer journeys.
+- `src/components/dialogs/`, `layout/`: workspace dialogs and shared layout styles.
+- `src/context/`, `src/lib/`: workspace state, API client and reusable frontend helpers.
 - `shared/`: common quotation, billing, measurement and production rules.
 - `server/`: HTTP API, access controls, MongoDB persistence, PDFs and WhatsApp integration.
 - `tests/`: validation and isolated workflow tests.
 - `public/brand/`: the supplied Anand’s Atelier logo.
+
+## Generated and private folders
+
+`node_modules/` contains installed dependencies; `dist/` is the generated frontend build. `.env` and `.local/` hold machine-specific configuration. `data/` contains private local runtime records and WhatsApp state. These folders are ignored by Git; runtime and generated folders are also excluded from linting. Keep business records and paired WhatsApp sessions when cleaning a checkout. Temporary work belongs in ignored `tmp/` or `.tmp*` paths, not in source folders.

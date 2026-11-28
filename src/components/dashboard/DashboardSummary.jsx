@@ -1,8 +1,8 @@
 import {useState} from 'react';
-import {useWorkspace} from '../context/WorkspaceContext';
-import {Icon,Modal} from './ui';
-import {money,date} from '../lib/format';
-import {managementDashboard} from '../lib/dashboard-modules';
+import {useWorkspace} from '../../context/WorkspaceContext';
+import {Icon,Modal} from '../ui';
+import {money,date} from '../../lib/format';
+import {managementDashboard} from '../../lib/dashboard-modules';
 const styles=`.overview-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}.overview-stat{padding:22px;text-align:left;background:#fffdf8;border:1px solid #e3dbc3;border-radius:12px;min-width:0;transition:border-color .2s,background .2s}.overview-stat:hover{border-color:#a89d6f;background:#f6f2e6}.overview-stat:focus-visible{outline:2px solid #8c8153;outline-offset:3px}.overview-stat>span{display:flex;justify-content:space-between;gap:12px;font-size:13px}.overview-stat>strong{display:block;font:34px Arial,sans-serif;letter-spacing:-1px;margin:19px 0 14px;overflow-wrap:anywhere}.overview-stat>small{font-size:11px;line-height:1.8;display:block}.overview-detail-list{max-height:390px;overflow:auto}.overview-detail-row{display:flex;justify-content:space-between;gap:18px;align-items:center;width:100%;padding:15px 0;border-bottom:1px solid #e9e1ca;text-align:left}.overview-detail-row>div{flex:1;min-width:0}.overview-detail-row strong{font-size:14px}.overview-detail-row small{display:block;font-size:11px;line-height:1.8;margin-top:5px;overflow-wrap:anywhere}.overview-detail-row>span{font-size:13px;flex:none}.overview-detail-note{font-size:12px;line-height:1.8;margin:0 0 20px}.overview-detail-footer{display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap;margin-top:22px}.overview-detail-empty{text-align:center;font-size:13px;line-height:1.8;padding:30px;background:#f8f5ed;border-radius:9px}@media(max-width:1100px){.overview-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:600px){.overview-summary{gap:10px}.overview-stat{padding:17px}.overview-stat>strong{font-size:28px}.overview-stat>span{font-size:12px}}`;
 export default function DashboardSummary({from,to}){
  const {data,orders,store,isOwner,openModule,setPage,setFilter,openOrder}=useWorkspace();

@@ -1,10 +1,10 @@
-import {FeedbackMessage} from '../components/Feedback';
-import DatabaseExplorer from '../components/DatabaseExplorer';
+import {FeedbackMessage} from '../components/common/Feedback';
+import DatabaseExplorer from '../components/developer/DatabaseExplorer';
 import {useEffect,useState,useCallback} from 'react';
 import {api} from '../lib/api';
 import {Brand,Field,Modal} from '../components/ui';
-import PasswordForm from '../components/PasswordForm';
-import {UserIdForm,MasterAdminDialog} from '../components/AccountControls';
+import PasswordForm from '../components/auth/PasswordForm';
+import {UserIdForm,MasterAdminDialog} from '../components/auth/AccountControls';
 const styles=`.dev-shell{min-height:100vh;background:#faf8f3;padding:28px;color:#9c9563}.dev-header{display:flex;justify-content:space-between;align-items:center;gap:20px;max-width:1350px;margin:auto}.dev-header .brand .sun{width:48px;height:30px}.dev-header .brand>div{font-size:15px}.dev-header .brand>span{display:none}.dev-content{max-width:1350px;margin:35px auto}.dev-content h1{font:36px Georgia,serif;margin-bottom:10px}.dev-tabs{display:flex;gap:10px;flex-wrap:wrap;margin:25px 0}.dev-tabs button{padding:11px 16px;border:1px solid #dcd5bd;border-radius:7px}.dev-tabs button.selected{background:#eae4cf}.dev-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:15px;margin:24px 0}.dev-stat,.dev-panel{background:#fffdf8;border:1px solid #e1dac4;border-radius:12px;padding:23px}.dev-stat span{font-size:12px;display:block;margin-bottom:12px;text-transform:capitalize}.dev-stat strong{font:31px Georgia,serif}.dev-panel h2{font:24px Georgia,serif;margin-bottom:18px}.dev-panel p{font-size:14px;line-height:1.8}.dev-row{display:flex;align-items:center;justify-content:space-between;gap:15px;flex-wrap:wrap;padding:16px 0;border-bottom:1px solid #eee7d5}.dev-row small{display:block;margin-top:6px}.dev-actions{display:flex;gap:10px;flex-wrap:wrap}.dev-security{display:grid;grid-template-columns:1fr 1fr;gap:24px}.dev-security .field{margin:15px 0}.dev-audit{max-height:300px;overflow:auto;font-size:12px}.dev-audit p{font-size:12px;padding:10px 0;border-bottom:1px solid #eee7d5}.dev-danger{margin-top:25px;padding-top:20px;border-top:1px solid #e2d9c1}@media(max-width:700px){.dev-shell{padding:20px 14px}.dev-content h1{font-size:29px}.dev-security{grid-template-columns:1fr}.dev-header{align-items:flex-start}.dev-row{align-items:flex-start}.dev-row strong{overflow-wrap:anywhere}.dev-panel{padding:18px}}
 `;
 export default function DeveloperPage({user,setUser,setData}){

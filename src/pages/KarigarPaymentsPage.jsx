@@ -1,5 +1,5 @@
 import {outfitProgress} from '../../shared/outfit-progress.mjs';
-import Select from '../components/Select';
+import Select from '../components/common/Select';
 import { useState } from 'react';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { money } from '../lib/format';

@@ -1,5 +1,5 @@
 import { useEffect,useState } from 'react';
-import InvoiceDocument from '../components/InvoiceDocument';
+import InvoiceDocument from '../components/billing/InvoiceDocument';
 import { Brand } from '../components/ui';
 import { api } from '../lib/api';
 export default function InvoicePage({token}){

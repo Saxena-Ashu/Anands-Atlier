@@ -1,5 +1,5 @@
 import {useEffect,useId,useRef,useState} from 'react';
-import {parseRegisteredPhone,splitRegisteredPhone,phoneCountries,countryCallingCode,phoneExample} from '../../shared/phone.mjs';
+import {parseRegisteredPhone,splitRegisteredPhone,phoneCountries,countryCallingCode,phoneExample} from '../../../shared/phone.mjs';
 import Select from './Select';
 const names=new Intl.DisplayNames(['en'],{type:'region'});
 const countries=phoneCountries.map(code=>({code,name:names.of(code),callingCode:countryCallingCode(code)})).sort((a,b)=>a.name.localeCompare(b.name));

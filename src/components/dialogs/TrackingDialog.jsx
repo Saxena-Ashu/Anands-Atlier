@@ -1,6 +1,5 @@
 import { useWorkspace } from '../../context/WorkspaceContext';
 import { Icon, Modal } from '../ui';
-import '../../lib/format';
 export default function TrackingDialog() {
   const {
     setModal,

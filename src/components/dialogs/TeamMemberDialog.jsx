@@ -1,9 +1,8 @@
-import {FeedbackMessage} from '../Feedback';
-import PhoneField from '../PhoneField';
-import Select from '../Select';
+import {FeedbackMessage} from '../common/Feedback';
+import PhoneField from '../common/PhoneField';
+import Select from '../common/Select';
 import { useWorkspace } from '../../context/WorkspaceContext';
 import { Field, Modal } from '../ui';
-import '../../lib/format';
 export default function TeamMemberDialog() {
   const {
     data,

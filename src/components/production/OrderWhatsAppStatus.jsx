@@ -1,5 +1,5 @@
-import {useWorkspace} from '../context/WorkspaceContext';
-import {Icon} from './ui';
+import {useWorkspace} from '../../context/WorkspaceContext';
+import {Icon} from '../ui';
 const styles=`.order-whatsapp-status{padding:16px 18px;border:1px solid #e2d9bd;background:#faf6e9;border-radius:10px;margin:20px 0}.order-whatsapp-status h4{display:flex;align-items:center;gap:9px;margin:0 0 8px;font-size:15px}.order-whatsapp-status p{font-size:13px;line-height:1.6;margin:7px 0}.order-whatsapp-status button{margin-top:9px}.order-whatsapp-status[data-connected="true"]{background:#f1f8f1;border-color:#cfe2cb}.order-whatsapp-recent{display:grid;gap:7px;border-top:1px solid #e4ddc8;margin-top:12px;padding-top:12px}.order-whatsapp-recent>div{display:flex;justify-content:space-between;gap:14px;font-size:12px;flex-wrap:wrap}.order-whatsapp-recent small{display:block;width:100%;font-size:12px;color:#b63730!important}.order-whatsapp-status strong{font-weight:600}`;
 const states={waiting_connection:'Waiting for store connection',queued:'Ready to send',sending:'Sending to WhatsApp',accepted:'Accepted by WhatsApp gateway',failed:'Failed — not sent',needs_review:'Check WhatsApp chat before retrying'};
 export default function OrderWhatsAppStatus({order}){

@@ -1,10 +1,9 @@
-import {FeedbackMessage} from '../Feedback';
-import PhoneField from '../PhoneField';
-import {UserIdForm} from '../AccountControls';
-import PasswordForm from '../PasswordForm';
+import {FeedbackMessage} from '../common/Feedback';
+import PhoneField from '../common/PhoneField';
+import {UserIdForm} from '../auth/AccountControls';
+import PasswordForm from '../auth/PasswordForm';
 import { useWorkspace } from '../../context/WorkspaceContext';
 import { Icon, Modal, Field } from '../ui';
-import '../../lib/format';
 export default function ProfileDialog() {
   const {
     user,

@@ -1,4 +1,4 @@
-import {FeedbackMessage} from '../components/Feedback';
+import {FeedbackMessage} from '../components/common/Feedback';
 import { useEffect, useState } from 'react';
 import { Brand, Field, Icon } from '../components/ui';
 import { api } from '../lib/api';

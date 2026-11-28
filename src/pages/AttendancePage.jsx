@@ -1,5 +1,5 @@
-import {FeedbackMessage} from '../components/Feedback';
-import Select from '../components/Select';
+import {FeedbackMessage} from '../components/common/Feedback';
+import Select from '../components/common/Select';
 import KarigarPaymentsPage, {AttendanceTabs} from './KarigarPaymentsPage';
 import { useState } from 'react';
 import { useWorkspace } from '../context/WorkspaceContext';

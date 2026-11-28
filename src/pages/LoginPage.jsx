@@ -1,6 +1,6 @@
-import {FeedbackMessage} from '../components/Feedback';
+import {FeedbackMessage} from '../components/common/Feedback';
 import {useState} from 'react';
-import ResetPasswordDialog from '../components/ResetPasswordDialog';
+import ResetPasswordDialog from '../components/auth/ResetPasswordDialog';
 import { Brand, Field, Icon } from '../components/ui';
 const pageStyles = `
 .login-shell{display:grid;grid-template-columns:1.1fr 1fr;min-height:100vh;background:#faf8f3}

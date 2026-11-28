@@ -1,7 +1,7 @@
-import {FeedbackMessage} from './Feedback';
+import {FeedbackMessage} from '../common/Feedback';
 import { useState } from 'react';
-import { api } from '../lib/api';
-import { Field, Brand } from './ui';
+import { api } from '../../lib/api';
+import { Field, Brand } from '../ui';
 export default function PasswordForm({onChanged}){
  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[success,setSuccess]=useState('');
  return <form onSubmit={async e=>{e.preventDefault();const form=e.currentTarget,values=Object.fromEntries(new FormData(form));setError('');setSuccess('');if(values.newPassword!==values.confirmPassword){setError('New passwords do not match');return}setBusy(true);try{const user=await api('password/change',values);form.reset();setSuccess('Password changed. Other signed-in sessions have been ended.');onChanged?.(user)}catch(err){setError(err.message)}finally{setBusy(false)}}}><Field label="Current / temporary password" name="currentPassword" type="password" autoComplete="current-password" required/><Field label="New password (at least 8 characters)" name="newPassword" type="password" autoComplete="new-password" minLength={8} maxLength={128} required/><Field label="Confirm new password" name="confirmPassword" type="password" autoComplete="new-password" minLength={8} maxLength={128} required/>{error&&<FeedbackMessage>{error}</FeedbackMessage>}{success&&<FeedbackMessage type="success">{success}</FeedbackMessage>}<button className="primary full" disabled={busy}>{busy?'Saving…':'Change password'}</button></form>

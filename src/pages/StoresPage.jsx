@@ -1,7 +1,6 @@
-import {FeedbackMessage} from '../components/Feedback';
+import {FeedbackMessage} from '../components/common/Feedback';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { Icon } from '../components/ui';
-import '../lib/format';
 
 // Styles stay with the page that owns them.
 const pageStyles = `

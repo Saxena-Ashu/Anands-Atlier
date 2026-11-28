@@ -1,4 +1,4 @@
-import {FeedbackMessage} from '../Feedback';
+import {FeedbackMessage} from '../common/Feedback';
 import { useEffect, useState } from 'react';
 
 import { useWorkspace } from '../../context/WorkspaceContext';

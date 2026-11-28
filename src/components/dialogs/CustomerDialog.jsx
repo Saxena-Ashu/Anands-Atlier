@@ -1,7 +1,7 @@
-import OrderMeasurements from '../OrderMeasurements';
+import OrderMeasurements from '../measurements/OrderMeasurements';
 import {customerDirectory} from '../../lib/customer-directory';
-import PhoneField from '../PhoneField';
-import {FeedbackMessage} from '../Feedback';
+import PhoneField from '../common/PhoneField';
+import {FeedbackMessage} from '../common/Feedback';
 import { useWorkspace } from '../../context/WorkspaceContext';
 import { Field, Modal } from '../ui';
 

@@ -1,8 +1,8 @@
 import {useEffect,useRef,useState} from 'react';
-import {FeedbackMessage} from './Feedback';
-import Select from './Select';
-import {Field,Icon} from './ui';
-import {measurementUnits,measurementFields,convertMeasurements} from '../../shared/measurements.mjs';
+import {FeedbackMessage} from '../common/Feedback';
+import Select from '../common/Select';
+import {Field,Icon} from '../ui';
+import {measurementUnits,measurementFields,convertMeasurements} from '../../../shared/measurements.mjs';
 const styles=`
 .measurement-editor-head{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:24px 0 16px}.measurement-editor-head h4{font-size:17px;margin:0}.measurement-editor-head select{width:auto;padding:9px 12px;border:1px solid #dcd5bd;border-radius:6px;background:#fffdf8}
 .measurement-editor-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}.measurement-editor-grid .field{margin:0}.measurement-editor-grid input{width:100%;min-width:0}.measurement-custom{display:flex;gap:10px;align-items:center;margin:16px 0}.measurement-custom input{min-width:0;flex:1;border:1px solid #dcd5bd;border-radius:5px;padding:10px}.measurement-custom button{flex-shrink:0;font-size:12px}.measurement-editor-hint{font-size:12px;line-height:1.6;margin:10px 0 18px}.measurement-custom-label{display:flex;justify-content:space-between;gap:8px}.measurement-custom-label button{font-size:11px}

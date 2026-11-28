@@ -1,6 +1,6 @@
 import {useState} from 'react';
 import {orderListRows} from '../lib/order-list';
-import {DeliveryLegend} from '../components/DeliveryMark';
+import {DeliveryLegend} from '../components/production/DeliveryMark';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { Icon } from '../components/ui';
 import { stages } from '../lib/format';

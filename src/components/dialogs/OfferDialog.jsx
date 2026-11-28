@@ -1,7 +1,6 @@
-import {FeedbackMessage} from '../Feedback';
+import {FeedbackMessage} from '../common/Feedback';
 import { useWorkspace } from '../../context/WorkspaceContext';
 import { Icon, Field, Modal } from '../ui';
-import '../../lib/format';
 export default function OfferDialog() {
   const {
     error,

@@ -1,5 +1,5 @@
-import {Icon} from './ui';
-import {invoiceMarkup} from '../../shared/invoice-display.mjs';
+import {Icon} from '../ui';
+import {invoiceMarkup} from '../../../shared/invoice-display.mjs';
 const styles=`
 .invoice-sheet{box-sizing:border-box;width:100%;max-width:900px;margin:0 auto;background:#fffdf8;color:#9c9563;padding:24px 20px 36px;font:12px/1.55 Arial,Helvetica,sans-serif;border:1px solid #e2dcc5;box-shadow:0 6px 24px #00000008}
 html body .invoice-sheet,html body .invoice-sheet *{color:#9c9563!important}

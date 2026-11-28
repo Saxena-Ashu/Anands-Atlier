@@ -1,5 +1,5 @@
-import {FeedbackMessage} from '../Feedback';
-import Select from '../Select';
+import {FeedbackMessage} from '../common/Feedback';
+import Select from '../common/Select';
 import { useState } from 'react';
 import { useWorkspace } from '../../context/WorkspaceContext';
 import { Field,Icon,Modal } from '../ui';

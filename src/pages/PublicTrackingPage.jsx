@@ -1,6 +1,6 @@
 import {useLayoutEffect,useRef} from 'react';
 import {Brand,Status} from '../components/ui';
-import CustomerJourney from '../components/CustomerJourney';
+import CustomerJourney from '../components/production/CustomerJourney';
 import {date} from '../lib/format';
 const pageStyles=`
 .tracking-public{padding:38px 32px 70px;min-height:100vh}.tracking-public>.brand{margin:0 auto 34px}.tracking-stage{max-width:1400px;margin:0 auto}.tracking-entry{width:510px;max-width:100%;margin:45px auto;background:#fffefa;border:1px solid #e6e1d0;padding:42px;border-radius:14px;box-shadow:0 18px 60px #6b68450a}.tracking-entry h1,.tracking-lookup h1{font:38px/1.15 Georgia,serif;letter-spacing:-1px;margin:12px 0 28px}.tracking-entry .field,.tracking-lookup .field{min-width:0}.tracking-lookup{padding:26px;background:#fffefa;border:1px solid #e6e1d0;border-radius:14px;box-shadow:0 12px 32px #6b684508}.tracking-lookup h1{font-size:29px;margin:5px 0 24px}.tracking-lookup form{margin:0}.tracking-lookup input{width:100%;min-width:0;font-size:13px}.tracking-lookup .primary{font-size:13px;padding:13px 10px}.tracking-lookup .feedback-message{font-size:12px}.tracking-lookup .field>span{font-size:12px}.tracking-lookup .tracking-lookup-caption{font-size:12px;line-height:1.8;margin:-12px 0 22px;color:#a19a79}

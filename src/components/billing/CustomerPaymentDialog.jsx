@@ -1,9 +1,9 @@
 import {useState} from 'react';
-import {useWorkspace} from '../context/WorkspaceContext';
-import {Field,Modal,Icon} from './ui';
-import Select from './Select';
-import {FeedbackMessage} from './Feedback';
-import {money} from '../lib/format';
+import {useWorkspace} from '../../context/WorkspaceContext';
+import {Field,Modal,Icon} from '../ui';
+import Select from '../common/Select';
+import {FeedbackMessage} from '../common/Feedback';
+import {money} from '../../lib/format';
 const styles=`.customer-payment-modal{max-width:580px!important}.customer-payment-modal>header{margin-bottom:20px}.customer-payment-summary{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;padding:18px;background:#f5f1e3;border:1px solid #e4dac0;border-radius:10px;margin:16px 0 20px}.customer-payment-summary span{display:block;font-size:11px;margin-bottom:8px}.customer-payment-summary strong{font:23px Georgia,serif;overflow-wrap:anywhere}.customer-payment-modes{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:18px 0}.customer-payment-modes label{display:flex;gap:9px;align-items:center;border:1px solid #ded5b8;border-radius:8px;padding:13px;font-size:13px;cursor:pointer}.customer-payment-modes label:has(input:checked){background:#eee7d0;border-color:#b6a775}.customer-payment-modes input{width:15px;height:15px;accent-color:#8b8250}.customer-payment-note{font-size:13px;line-height:1.8;margin:12px 0 20px}.customer-payment-history{margin:24px 0 0;padding-top:18px;border-top:1px solid #e3dcc5}.customer-payment-history h3{font:21px Georgia,serif;margin:0 0 14px}.customer-payment-history ol{list-style:none;padding:0;margin:0}.customer-payment-history li{border-bottom:1px solid #ebe5d6;padding:12px 0;display:flex;gap:12px;justify-content:space-between;font-size:13px;line-height:1.7}.customer-payment-history small{display:block;font-size:11px}.customer-payment-history strong{white-space:nowrap}.customer-payment-stale{padding:14px;border:1px solid #dfcea4;background:#fbf5e5;border-radius:8px;margin-bottom:16px;font-size:13px;line-height:1.7}.customer-payment-stale button{margin-top:9px}.customer-payment-settled{padding:18px;background:#edf3e7;border:1px solid #d6e0ca;border-radius:9px;display:flex;gap:10px;align-items:center;font-size:14px}@media(max-width:500px){.customer-payment-summary{gap:8px;padding:14px}.customer-payment-summary strong{font-size:19px}.customer-payment-modes{grid-template-columns:1fr}}
 `;
 const snapshotOf=order=>({paid:order.paid,total:order.amount,revision:order.invoice.revision||0});

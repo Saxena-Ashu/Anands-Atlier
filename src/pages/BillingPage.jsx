@@ -2,12 +2,12 @@ import {useState} from 'react';
 import {deliveryUrgency} from '../lib/delivery';
 import {filterBills,paymentState} from '../lib/billing-list';
 import {stages,money} from '../lib/format';
-import Select from '../components/Select';
-import CustomerPaymentDialog from '../components/CustomerPaymentDialog';
-import DeliveryMark from '../components/DeliveryMark';
+import Select from '../components/common/Select';
+import CustomerPaymentDialog from '../components/billing/CustomerPaymentDialog';
+import DeliveryMark from '../components/production/DeliveryMark';
 import {useWorkspace} from '../context/WorkspaceContext';
 import {Icon,Status,Field} from '../components/ui';
-import {FeedbackMessage} from '../components/Feedback';
+import {FeedbackMessage} from '../components/common/Feedback';
 const defaults={payment:'all',status:'all',due:'all',from:'',to:'',sort:'newest'};
 const styles=`.billing-summary{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:22px}.billing-summary>div{border:1px solid #e2dac1;border-radius:10px;padding:20px;background:#fffdf8}.billing-summary span{display:block;font-size:12px;margin-bottom:12px}.billing-summary strong{font:29px Georgia,serif;overflow-wrap:anywhere}.billing-filters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px;padding:20px 22px;border-block:1px solid #e9e2d0;background:#faf8f0}.billing-filters .field{margin:0;min-width:0}.billing-filters .field>span{font-size:12px}.billing-filters select,.billing-filters input{width:100%;min-width:0;padding:11px 12px;border:1px solid #ded6bc;border-radius:7px;background:#fffdf8;font-size:13px}.billing-filter-footer{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 22px;font-size:12px}.billing-filter-footer button{padding:8px 12px;border:1px solid #e0d7bb;border-radius:6px;background:#fffdf8;font-size:12px}.billing-table .payment-pill{display:inline-block;font-size:10px;padding:5px 8px;background:#f6edcf;border-radius:5px;margin-top:9px}.billing-table .payment-pill.settled{background:#eaf1e3}.billing-table .payment-pill.unpaid{background:#f8ece4}.billing-table td small{display:block;font-size:11px;line-height:1.7;margin-top:6px}.billing-actions{display:flex;flex-direction:column;align-items:start;gap:7px}.billing-actions button{font-size:12px;white-space:nowrap}.billing-actions .secondary{padding:8px 11px}.billing-actions .text-button{padding:3px 0}.billing-actions .whatsapp-button{margin:0;padding:4px 0}.billing-page .section-heading{align-items:flex-start}.billing-page .search-field{width:330px}.billing-date-error{padding:0 22px}.billing-date-error:empty{display:none}@media(max-width:850px){.billing-summary{grid-template-columns:repeat(2,1fr)}.billing-filters{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:550px){.billing-summary{gap:10px}.billing-summary>div{padding:16px}.billing-summary strong{font-size:24px}.billing-filters{grid-template-columns:1fr;padding:18px}.billing-page .search-field{width:100%}.billing-filter-footer{padding:14px 18px}}
 `;

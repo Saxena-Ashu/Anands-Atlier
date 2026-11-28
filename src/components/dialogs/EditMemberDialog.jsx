@@ -1,6 +1,6 @@
-import {FeedbackMessage} from '../Feedback';
-import PhoneField from '../PhoneField';
-import Select from '../Select';
+import {FeedbackMessage} from '../common/Feedback';
+import PhoneField from '../common/PhoneField';
+import Select from '../common/Select';
 import { useState } from 'react';
 import { Field, Modal, Icon } from '../ui';
 import { api } from '../../lib/api';

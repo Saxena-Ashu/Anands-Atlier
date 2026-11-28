@@ -1,10 +1,10 @@
-import DashboardSummary from '../components/DashboardSummary';
-import PersonalOverview from '../components/PersonalOverview';
-import {FeedbackMessage} from '../components/Feedback';
-import Select from '../components/Select';
+import DashboardSummary from '../components/dashboard/DashboardSummary';
+import PersonalOverview from '../components/dashboard/PersonalOverview';
+import {FeedbackMessage} from '../components/common/Feedback';
+import Select from '../components/common/Select';
 import {deliveryUrgency} from '../lib/delivery';
 import { useState } from 'react';
-import DashboardAnalytics from '../components/DashboardAnalytics';
+import DashboardAnalytics from '../components/dashboard/DashboardAnalytics';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { Icon, Modal } from '../components/ui';
 import { money } from '../lib/format';

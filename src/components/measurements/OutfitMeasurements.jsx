@@ -1,6 +1,6 @@
 import {useState} from 'react';
 import MeasurementEditor from './MeasurementEditor';
-import {measurementFields} from '../../shared/measurements.mjs';
+import {measurementFields} from '../../../shared/measurements.mjs';
 const styles=`.outfit-measure-card{border:1px solid #e2dac2;border-radius:12px;background:#fffdfa;margin-bottom:18px;padding:20px}.outfit-measure-heading{display:flex;justify-content:space-between;gap:14px;align-items:flex-start;border-bottom:1px solid #e8e1cf;padding-bottom:15px}.outfit-measure-heading h3{font:24px Georgia,serif;margin:0 0 7px;overflow-wrap:anywhere}.outfit-measure-heading p{font-size:12px;margin:0}.outfit-measure-tag{padding:6px 10px;border:1px solid #e0d6b6;border-radius:20px;white-space:nowrap;font-size:11px}.outfit-measure-card .measurement-editor-head{margin-top:18px}.outfit-measure-card .measurement-custom{margin-bottom:0}@media(max-width:600px){.outfit-measure-card{padding:16px}.outfit-measure-heading h3{font-size:21px}.outfit-measure-heading{gap:9px}}`;
 export default function OutfitMeasurements({item,index,onChange}){
  const [custom,setCustom]=useState(()=>Object.keys(item.measurements||{}).filter(key=>!measurementFields.includes(key))),[name,setName]=useState(''),[error,setError]=useState('');
