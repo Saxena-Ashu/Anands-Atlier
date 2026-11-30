@@ -1,6 +1,6 @@
 # Build the pinned gateway separately; no gateway credentials are bundled.
 FROM node:22-bookworm-slim AS gateway-builder
-RUN apt-get update && apt-get install -y --no-install-recommends git python3 make g++ && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates git python3 make g++ && update-ca-certificates && rm -rf /var/lib/apt/lists/*
 WORKDIR /opt/openwa/server
 RUN git clone https://github.com/rmyndharis/OpenWA.git . && git checkout b6a8dd7d77845d123b0e7b9195f18d02451556a7
 RUN PUPPETEER_SKIP_DOWNLOAD=true npm ci --include=dev && npm run build && npm prune --omit=dev
