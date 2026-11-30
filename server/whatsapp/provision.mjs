@@ -64,14 +64,24 @@ async function provision() {
   throw new Error('The gateway did not generate an Atelier key. Check whether another OpenWA instance is using port 2785.');
 }
 
-export async function gatewayCredentials() {
-  const key = process.env.OPENWA_GATEWAY_KEY;
-  if (key) {
-    const url = (process.env.OPENWA_GATEWAY_URL || localUrl).replace(/\/+$/, '').replace(/\/api$/, '') + '/api';
-    return { url, key };
+export function configuredGateway(env=process.env){
+  const key=env.OPENWA_GATEWAY_KEY?.trim(),address=env.OPENWA_GATEWAY_URL?.trim();
+  if(!key&&!address){
+    if(env.NODE_ENV==='production')throw Error('WhatsApp gateway is not configured. Set OPENWA_GATEWAY_URL and OPENWA_GATEWAY_KEY on Render to a running OpenWA gateway. A Windows OPENWA_RUNTIME_DIR cannot be used on Render.');
+    return null;
   }
+  if(!key)throw Error('Set OPENWA_GATEWAY_KEY to the API key of your OpenWA gateway.');
+  if(!address&&env.NODE_ENV==='production')throw Error('Set OPENWA_GATEWAY_URL to the public URL of your OpenWA gateway.');
+  let url;
+  try{url=new URL(address||localUrl)}catch{throw Error('OPENWA_GATEWAY_URL must be a valid HTTP or HTTPS gateway address.')}
+  if(!['http:','https:'].includes(url.protocol)||url.username||url.password||url.search||url.hash)throw Error('OPENWA_GATEWAY_URL must be an HTTP or HTTPS address without credentials, query parameters or fragments.');
+  if(env.NODE_ENV==='production'&&['localhost','127.0.0.1','0.0.0.0','[::1]'].includes(url.hostname))throw Error('OPENWA_GATEWAY_URL must point to your hosted gateway, not localhost.');
+  return {url:url.href.replace(/\/+$/,'').replace(/\/api$/,'')+'/api',key};
+}
+
+export async function gatewayCredentials() {
+  const configured=configuredGateway();
+  if(configured)return configured;
   if (!provisioning) provisioning = provision().catch(error => { provisioning = undefined; throw error; });
   return provisioning;
 }
-
-
