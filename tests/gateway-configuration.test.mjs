@@ -13,3 +13,5 @@ test('Hosted gateway URLs are validated and normalized without leaking or invent
  for(const address of ['not a url','file:///test','https://user:password@gateway.example','https://gateway.example?key=secret'])assert.throws(()=>configuredGateway({OPENWA_GATEWAY_URL:address,OPENWA_GATEWAY_KEY:'test'}));
  assert.equal(configuredGateway({NODE_ENV:'development'}),null);
 });
+
+test('Bundled production gateway boots with automatic credentials',()=>{assert.equal(configuredGateway({NODE_ENV:'production',OPENWA_EMBEDDED:'true'}),null)});

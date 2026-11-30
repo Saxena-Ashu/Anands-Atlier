@@ -70,3 +70,13 @@ test('An hourly rate limit fails promptly instead of holding requests open for a
     assert.equal(h.calls.length,1);
   }finally{h.close()}
 });
+
+test('One WhatsApp session can serve multiple stores and unlinking one preserves the others',async()=>{
+ const h=harness(async()=>({body:{id:'remote-1',status:'ready',phone:'919999999999',engineLoaded:true}}));
+ try{
+  h.stores.push({id:'s2'});await h.gateway.start('s1');
+  await h.gateway.link('s2','s1');assert.equal(h.stores[1].whatsapp.gatewaySessionId,'remote-1');assert.equal(h.gateway.state('s2'),'connected');
+  const before=h.calls.length;await h.gateway.stop('s1');assert.equal(h.calls.length,before);assert.equal(h.stores[0].whatsapp,undefined);assert.equal(h.gateway.state('s2'),'connected');
+  await h.gateway.stop('s2');assert.ok(h.calls.some(([route,method])=>route.endsWith('/logout')&&method==='POST'));assert.equal(h.stores[1].whatsapp,undefined);
+ }finally{h.close()}
+});

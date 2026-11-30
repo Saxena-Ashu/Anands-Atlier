@@ -112,7 +112,17 @@ export function createGatewayWhatsApp({ getStores, persist, onChange, onReady, g
       if (current.engineLoaded === false || ['created','disconnected','failed'].includes(current.status)) await request(route(id) + '/start', { method: 'POST' });
       await refresh(id);
     }),
+    link: (id,sourceId) => run(id,async()=>{
+      if(!store(id)||!store(sourceId)||id===sourceId)throw Error('Select another store connection.');
+      if(session(id))throw Error('Disconnect this store before choosing another connection.');
+      if(!session(sourceId)||snapshot(sourceId).state!=='connected')throw Error('Connect the source store WhatsApp first.');
+      store(id).whatsapp={gatewaySessionId:session(sourceId)};persist();
+      update(id,{...snapshot(sourceId),store:id});
+    }),
     stop: id => run(id, async () => {
+      if(session(id)&&getStores().some(other=>other.id!==id&&session(other.id)===session(id))){
+        delete store(id).whatsapp;persist();update(id,{state:'disconnected'});return;
+      }
       if (session(id)) {
         const remoteRoute = route(id);
         const remote = await remoteSession(id).catch(error => { if(error.status!==404)throw error; return null; });

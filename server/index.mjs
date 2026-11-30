@@ -256,6 +256,7 @@ const server = http.createServer(async (req, res) => {
       if(req.method==='GET')return send(200,whatsapp.snapshot(id,true));
       if(req.method!=='POST')fail('Method not allowed',405);
       if(body.action==='connect'){void whatsapp.start(id).catch(()=>{});return send(202,{...whatsapp.snapshot(id),state:'starting'});}
+      if(body.action==='share'){if(user.role!=='Owner')fail('Owner access required to share connections across stores',403);return send(200,await whatsapp.link(id,body.sourceStore));}
       if(body.action==='disconnect')return send(200,await whatsapp.stop(id,{forget:true}));
       fail('Choose a WhatsApp connection action');
     }

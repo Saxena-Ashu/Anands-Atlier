@@ -28,13 +28,13 @@ Set these Render environment values:
 - **STORAGE_DRIVER**: `mongodb`.
 - **NODE_ENV**: `production`.
 - **PUBLIC_APP_URL**: your exact Vercel production origin, such as `https://your-project.vercel.app`.
-- **OPENWA_GATEWAY_URL** and **OPENWA_GATEWAY_KEY**: your separately hosted OpenWA gateway, when configuring WhatsApp.
+- **OPENWA_EMBEDDED**: `true` (already set by the Docker image). Gateway credentials are generated internally. Leave **OPENWA_GATEWAY_URL** and **OPENWA_GATEWAY_KEY** unset unless overriding with an external gateway.
 
 Render supplies `PORT`; the container binds to `0.0.0.0`. Health checks use `/api/health`. Chromium and fonts are installed in the Docker image for bill PDF generation. No persistent Render disk is required for the application database or backups.
 
 Run **one backend instance**. Workspace state and authenticated sessions are held in memory; atomic MongoDB transactions protect persistence, and a revision check rejects writes from a second active backend. Login is required again after a restart. MongoDB failure stops successful writes; the app does not fall back to a temporary local file.
 
-For continuous business use choose an always-on Render plan. WhatsApp requires a reachable OpenWA gateway; local runtime provisioning is optional and is not used on Render. See [OpenWA gateway setup](docs/openwa-gateway.md).
+For continuous business use choose an always-on Render plan. The Docker image bundles an internal OpenWA gateway with automatic key generation. Pair accounts in Stores. Retaining pairings across redeploys requires persistent gateway storage; otherwise scan the QR again. See [OpenWA gateway setup](docs/openwa-gateway.md).
 
 ### 3. Vercel frontend
 
@@ -52,7 +52,7 @@ This keeps API calls, HttpOnly login cookies, images, payment QR codes and Serve
 2. Open the Vercel site and sign in as Developer. Verify the database is empty apart from that login.
 3. Create your master admin, store and users manually.
 4. Create a quotation and restart Render; verify the record remains in MongoDB.
-5. Connect the external WhatsApp gateway before testing delivery to a number you control.
+5. Open Stores and connect WhatsApp before testing delivery to a number you control. The bundled gateway starts automatically.
 
 ## Run locally
 
@@ -95,7 +95,7 @@ HTTP tests use temporary JSON databases with explicit test fixtures and do not c
 
 ## WhatsApp integration
 
-The application uses `server/whatsapp/gateway.mjs` with the external gateway configured through `OPENWA_GATEWAY_URL` and `OPENWA_GATEWAY_KEY`. Optional local provisioning lives in `server/whatsapp/provision.mjs`. The old direct browser worker, its smoke checks and its package dependency have been removed. Invoice PDFs still use `puppeteer-core` with installed Chromium.
+The application uses `server/whatsapp/gateway.mjs` with the bundled internal gateway by default. External gateway settings remain optional overrides. Optional local provisioning lives in `server/whatsapp/provision.mjs`. The old direct browser worker, its smoke checks and its package dependency have been removed. Invoice PDFs still use `puppeteer-core` with installed Chromium.
 
 ## Generated and private folders
 

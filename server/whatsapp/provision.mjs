@@ -4,7 +4,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 
-const data = path.resolve(process.env.DATA_DIR || 'data', 'openwa-gateway');
+const data = path.resolve(process.env.OPENWA_DATA_DIR || process.env.DATA_DIR || (process.env.OPENWA_EMBEDDED==='true'?'/tmp/atelier':'data'), 'openwa-gateway');
 const localUrl = 'http://127.0.0.1:2785/api';
 let provisioning;
 
@@ -17,13 +17,13 @@ async function healthy() {
 }
 
 async function provision() {
-  const runtime = process.env.OPENWA_RUNTIME_DIR || 'D:/Work/Products/Billing/billing/tools/openwa/runtime';
+  const runtime = process.env.OPENWA_RUNTIME_DIR || (process.platform==='win32'?'D:/Work/Products/Billing/billing/tools/openwa/runtime':'/opt/openwa');
   const keyFile = path.join(data, '.api-key');
   if (!(await healthy())) {
-    const executable = path.join(runtime, 'node.exe');
+    const executable = process.platform==='win32'?path.join(runtime,'node.exe'):process.execPath;
     const entry = path.join(runtime, 'server', 'dist', 'main.js');
     try { await Promise.all([fs.access(executable), fs.access(entry)]); }
-    catch { throw new Error('OpenWA runtime is missing. Set OPENWA_RUNTIME_DIR to the Billing runtime folder.'); }
+    catch { throw new Error('Bundled OpenWA runtime is missing. Deploy the latest Docker image or configure an external gateway.'); }
 
     await fs.mkdir(data, { recursive: true });
     const pepperFile = path.join(data, '.api-pepper');
@@ -67,7 +67,7 @@ async function provision() {
 export function configuredGateway(env=process.env){
   const key=env.OPENWA_GATEWAY_KEY?.trim(),address=env.OPENWA_GATEWAY_URL?.trim();
   if(!key&&!address){
-    if(env.NODE_ENV==='production')throw Error('WhatsApp gateway is not configured. Set OPENWA_GATEWAY_URL and OPENWA_GATEWAY_KEY on Render to a running OpenWA gateway. A Windows OPENWA_RUNTIME_DIR cannot be used on Render.');
+    if(env.NODE_ENV==='production'&&env.OPENWA_EMBEDDED!=='true')throw Error('WhatsApp gateway is not configured. Set OPENWA_GATEWAY_URL and OPENWA_GATEWAY_KEY on Render to a running OpenWA gateway. A Windows OPENWA_RUNTIME_DIR cannot be used on Render.');
     return null;
   }
   if(!key)throw Error('Set OPENWA_GATEWAY_KEY to the API key of your OpenWA gateway.');

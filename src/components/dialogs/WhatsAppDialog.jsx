@@ -19,7 +19,7 @@ const messageNames={waiting_public_url:'Needs customer URL',waiting_connection:'
 
 export default function WhatsAppDialog(){
 
-  const {data,selected,setModal,notify}=useWorkspace();
+  const {data,selected,setModal,notify,user}=useWorkspace();
 
   const store=data.stores.find(s=>s.id===selected);
 
@@ -29,25 +29,27 @@ export default function WhatsAppDialog(){
 
   const status=session||data.integrations?.whatsapp?.find(s=>s.store===selected)||{state:'disconnected'};
 
-  async function action(name){if(busy)return;setWorkingAction(name);setBusy(true);setError('');try{const result=await api('whatsapp',{store:selected,action:name});setSession(result);setConfirm(false);if(name==='disconnect')notify('Saved WhatsApp session removed for '+store.name)}catch(e){setError(e.message)}finally{setBusy(false);setWorkingAction(null)}}
+  async function action(name,sourceStore){if(busy)return;setWorkingAction(name);setBusy(true);setError('');try{const result=await api('whatsapp',{store:selected,action:name,sourceStore});setSession(result);setConfirm(false);if(name==='disconnect')notify('Saved WhatsApp session removed for '+store.name)}catch(e){setError(e.message)}finally{setBusy(false);setWorkingAction(null)}}
 
   const connected=status.state==='connected';
+  const reusable=user.role==='Owner'?data.stores.filter(s=>s.id!==selected&&data.integrations?.whatsapp?.some(w=>w.store===s.id&&w.state==='connected')):[];
 
   const linking=['starting','qr','linking','reconnecting'].includes(status.state);
 
   const outbox=(data.messages||[]).filter(m=>m.store===selected).slice(0,6);
 
-  return <Modal title="Store WhatsApp" onClose={()=>setModal(null)}><style>{styles}</style><div className="whatsapp-session-intro"><span className="whatsapp-session-icon"><Icon name="whatsapp" size={25}/></span><div><h3>{store?.name}</h3><p>One saved OpenWA session for this store</p></div><span className="role-pill whatsapp-session-state">{stateNames[status.state]||status.state}</span></div>
+  return <Modal title="Store WhatsApp" onClose={()=>setModal(null)}><style>{styles}</style><div className="whatsapp-session-intro"><span className="whatsapp-session-icon"><Icon name="whatsapp" size={25}/></span><div><h3>{store?.name}</h3><p>WhatsApp connection for this store</p></div><span className="role-pill whatsapp-session-state">{stateNames[status.state]||status.state}</span></div>
 
     {connected?<div className="whatsapp-connected"><strong>{status.number?'+'+status.number:'WhatsApp connected'}</strong>New quotations, invoices and order updates use this store’s number automatically. Your session will be restored when the app restarts.</div>:status.qr?<><div className="whatsapp-qr-box"><img src={status.qr} alt="WhatsApp device pairing QR code"/><h3>Scan to link this store</h3><p>The code refreshes automatically. Keep this window open while linking.</p></div><ol className="whatsapp-steps"><li>Open WhatsApp on the store’s phone.</li><li>Go to <strong>Linked devices → Link a device</strong>.</li><li>Scan this code. The connection will start automatically.</li></ol></>:linking?<div className="whatsapp-qr-box"><Icon name="clock" size={26}/><h3>{stateNames[status.state]}</h3><p>OpenWA is preparing the browser or restoring your saved sign-in.</p></div>:<><p className="modal-intro">Scan once with the store’s WhatsApp account. There is no Meta API key to enter.</p><button className="primary full" disabled={busy} onClick={()=>action('connect')}><Icon name="whatsapp" size={17}/>{workingAction==='connect'?'Starting…':'Connect WhatsApp'}</button></>}
 
+    {!status.enabled&&!!reusable.length&&<section className="whatsapp-help"><strong>Use an existing store connection</strong><p>The same WhatsApp account can serve multiple stores.</p>{reusable.map(s=><button key={s.id} className="secondary" disabled={busy} onClick={()=>action('share',s.id)}>Use {s.name} WhatsApp</button>)}</section>}
     {status.message&&<FeedbackMessage>{status.message}</FeedbackMessage>}{error&&<FeedbackMessage>{error}</FeedbackMessage>}
 
     {!data.integrations?.publicAppUrl&&<p className="whatsapp-help">Customer upload links are held until <strong>PUBLIC_APP_URL</strong> points to an address customers can open.</p>}
 
     {(connected||linking||status.enabled)&&!confirm&&<button className="text-button whatsapp-disconnect" disabled={busy} onClick={()=>setConfirm(true)}>{connected?'Disconnect & forget saved session':'Cancel / forget saved session'}</button>}
 
-    {confirm&&<div className="whatsapp-help"><strong>Forget this store’s connection?</strong><p>This logs out WhatsApp and removes the saved gateway session. Connecting again requires a new QR scan.</p><div className="whatsapp-disconnect-actions"><button className="secondary" disabled={busy} onClick={()=>setConfirm(false)}>Keep connection</button><button className="primary" disabled={busy} onClick={()=>action('disconnect')}>{workingAction==='disconnect'?'Disconnecting…':'Disconnect & forget'}</button></div></div>}
+    {confirm&&<div className="whatsapp-help"><strong>Forget this store’s connection?</strong><p>This removes the connection from this store. If other stores use the same account, their connection stays active. The last store disconnecting logs the account out.</p><div className="whatsapp-disconnect-actions"><button className="secondary" disabled={busy} onClick={()=>setConfirm(false)}>Keep connection</button><button className="primary" disabled={busy} onClick={()=>action('disconnect')}>{workingAction==='disconnect'?'Disconnecting…':'Disconnect & forget'}</button></div></div>}
 
     {!!outbox.length&&<section className="whatsapp-outbox"><h4>Recent store messages</h4>{outbox.map(m=><div className="whatsapp-outbox-row" key={m.id}><div>{m.event}<small>{m.orderId||'Offer'} · {new Date(m.created).toLocaleDateString('en-IN')}{m.error&&<><br/>{m.error}</>}</small></div><div><span>{messageNames[m.state]||m.state}</span>{m.state==='failed'&&<button className="text-button" onClick={async()=>{try{await api('whatsapp/retry',{id:m.id});notify('Submitted to WhatsApp')}catch(e){setError(e.message)}}}>Retry</button>}</div></div>)}</section>}
 

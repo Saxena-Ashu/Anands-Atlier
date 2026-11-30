@@ -16,7 +16,5 @@ services:
         value: anands_atelier
       - key: PUBLIC_APP_URL
         sync: false
-      - key: OPENWA_GATEWAY_URL
-        sync: false
-      - key: OPENWA_GATEWAY_KEY
-        sync: false
+      - key: OPENWA_EMBEDDED
+        value: "true"

@@ -1,18 +1,9 @@
-# OpenWA gateway setup
+# Store WhatsApp connections
 
-Open Stores → WhatsApp → Connect WhatsApp. Atelier starts the OpenWA runtime bundled with Billing on 127.0.0.1:2785 and reads the generated key automatically. It stores its own gateway data under data/openwa-gateway. Scan a QR for each store on first connection.
+The Render Docker image bundles a pinned OpenWA gateway. `OPENWA_EMBEDDED=true` starts it on internal loopback port 2785 and reads its automatically generated API key. No account-specific gateway key is required. An external gateway URL/key can still override the bundled service.
 
-For local provisioning, set OPENWA_RUNTIME_DIR to your external gateway runtime directory containing node.exe and server/dist/main.js. The legacy browser-worker client and its zstd installer are not part of this application. For a separately hosted gateway (including Render deployments), set OPENWA_GATEWAY_URL and OPENWA_GATEWAY_KEY.
+Configure WhatsApp only under Stores. Each store can scan a different account, or the owner can select **Use an existing store connection** to share one connected account with another store. Removing one store link keeps shared connections active; removing the last link logs the gateway session out.
 
-Set PUBLIC_APP_URL to a customer-accessible Atelier address for upload links.
+The bundled gateway stores its SQLite databases, generated key and paired sessions under `/tmp/atelier/openwa-gateway` by default. Render temporary storage is cleared on replacement/redeploy, requiring accounts to be paired again. To retain pairings, mount persistent storage and set `OPENWA_DATA_DIR` to that mounted directory. MongoDB retains business data independently.
 
-## Render setup
-
-The Atelier backend is an HTTP client of the OpenWA gateway, not the gateway server itself. The local Billing runtime path exists only on the Windows development computer.
-
-Deploy a compatible OpenWA gateway as a separate service, with persistent storage for its SQLite database and WhatsApp sessions. In that gateway, generate an API key. On the Atelier Render service, add:
-
-- `OPENWA_GATEWAY_URL=https://YOUR-GATEWAY-HOST`
-- `OPENWA_GATEWAY_KEY=YOUR-GATEWAY-API-KEY`
-
-Use the gateway host, not the Atelier API host, MongoDB address, or Vercel frontend. The client adds `/api` automatically. Save and redeploy the Atelier backend, then open Stores → WhatsApp → Connect and scan the QR code. Until the gateway is configured and reachable, WhatsApp delivery is unavailable. Existing queued messages are retained.
+The gateway build and paired WhatsApp delivery must be verified on Render; local tests cover configuration, sharing and disconnect behavior without sending messages.
