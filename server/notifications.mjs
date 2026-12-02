@@ -43,11 +43,17 @@ export function queueNotification(order,event,changedOutfits){
   return enqueue({store:order.store,to,event,orderId:order.id,text:`Hello ${order.customer},\n\n${detail}\n\nAnand’s Atelier`,expiresAt,route});
 }
 export function queueOffer({offer,store,to,customer}){
+  const previous=(db.messages||[]).find(m=>m.offerId===offer.id&&m.to===to&&!['failed','expired'].includes(m.state));if(previous)return previous;
   const route='?offer='+offer.id;
   return enqueue({store,to,event:'Offer shared',offerId:offer.id,route,expiresAt:offer.until?new Date(offer.until+'T23:59:59+05:30').toISOString():undefined,text:`Hello ${customer},\n\n${offer.title}\n${offer.description}${offer.until?'\nValid through '+offer.until:''}\n\nAnand’s Atelier`});
 }
 export function recoverQueue(){for(const message of db.messages||[])if(message.state==='sending'){message.state='needs_review';message.error='The app restarted before the send was confirmed. Check the WhatsApp chat before retrying.'}save()}
-export async function sendNotificationNow(message) {
+const inFlight=new Map();
+export function sendNotificationNow(message){
+ if(inFlight.has(message.id))return inFlight.get(message.id);
+ const operation=deliverNotification(message).finally(()=>inFlight.delete(message.id));inFlight.set(message.id,operation);return operation;
+}
+async function deliverNotification(message) {
   if (message.state === 'sending') return;
   const blocker = whatsapp.state(message.store) !== 'connected'
     ? 'Connect this store’s WhatsApp before sending.'
@@ -87,7 +93,7 @@ export async function sendNotificationNow(message) {
         }
         caption = invoiceMessage(order,message.event,publicAppUrl());
       }
-      message.providerId = await whatsapp.send(message.store, document ? message.id + '-pdf' : message.id, whatsappNumber(message.to), caption, document);
+      message.providerId = await whatsapp.send(message.store, document ? message.id + '-pdf' : message.id, whatsappNumber(message.to), caption, document, {bulk:message.event==='Offer shared'});
       message.state = 'accepted';
       message.acceptedAt = new Date().toISOString();
       delete message.error;
@@ -103,11 +109,12 @@ export async function flushNotifications() {
   if (sending) return;
   sending = true;
   try {
-    for (const message of [...(db.messages || [])].reverse()) {
+    for (const message of [...(db.messages || [])].reverse().sort((a,b)=>Number(a.event==='Offer shared')-Number(b.event==='Offer shared'))) {
       if (!pending.includes(message.state) || message.state === 'sending' || !message.text) continue;
       if (whatsapp.state(message.store) !== 'connected') continue;
       if (!publicAppUrl() && message.event === 'Design references requested') continue;
       await sendNotificationNow(message);
+      if(message.event==='Offer shared')break;
     }
   } finally {
     sending = false;

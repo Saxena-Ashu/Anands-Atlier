@@ -12,7 +12,7 @@ export function createPasswordReset({findAccount,sendPassword,savePassword,now=(
   limits.set(key,{count:1,until:time+60000});
   const temporary=crypto.randomBytes(12).toString('base64url');
   await sendPassword(account,temporary);
-  savePassword(account,temporary,new Date(time+15*60000).toISOString());
+  await savePassword(account,temporary,new Date(time+15*60000).toISOString());
   return result;
  };
 }

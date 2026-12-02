@@ -52,9 +52,10 @@ const visibleOrder = (u,o) => {
       work.responsibleTailor=pieces.some(item=>assignmentFor(o,item.id).responsibleTailor===u.id)?u.id:null;
     }
 
+    delete work.uploadToken;
     return {...work,...(u.role==='Tailor'?{karigarWorkFee:(karigarPayments||[]).find(p=>p.employee===o.tailor)?.amount??null}:{karigarPayments:(karigarPayments||[]).filter(p=>p.employee===u.id)})};
   }
-  return {...record,...(['Owner','Cashier'].includes(u.role)?{customerPayments:(customerPayments||[]).map(({fingerprint,...payment})=>payment)}:{}),...(['Owner','Cashier'].includes(u.role)?{karigarWorkFee:(karigarPayments||[]).find(p=>p.employee===o.tailor)?.amount??null}:{}),...(u.role==='Owner'?{karigarPayments:karigarPayments||[],...(wholeOrderWorkFeeArchive?{wholeOrderWorkFeeArchive}:{}),...(invoiceRevisions?{invoiceRevisions}:{})}:{})};
+  return {...record,...(!['Owner','Cashier'].includes(u.role)?{uploadToken:undefined}:{}),...(['Owner','Cashier'].includes(u.role)?{customerPayments:(customerPayments||[]).map(({fingerprint,...payment})=>payment)}:{}),...(['Owner','Cashier'].includes(u.role)?{karigarWorkFee:(karigarPayments||[]).find(p=>p.employee===o.tailor)?.amount??null}:{}),...(u.role==='Owner'?{karigarPayments:karigarPayments||[],...(wholeOrderWorkFeeArchive?{wholeOrderWorkFeeArchive}:{}),...(invoiceRevisions?{invoiceRevisions}:{})}:{})};
 };
 const view = u => ({
   suppliers:['Owner','Cashier'].includes(u.role)?(db.suppliers||[]).filter(r=>!r.deletedAt&&(u.role==='Owner'||r.store===u.store)):[],
@@ -88,9 +89,9 @@ const resetPassword=createPasswordReset({
   sendPassword:async(account,password)=>{
     const store=['Owner','Developer'].includes(account.role)?db.stores.find(s=>whatsapp.state(s.id)==='connected'):db.stores.find(s=>s.id===account.store&&whatsapp.state(s.id)==='connected');
     if(!store)fail('WhatsApp password delivery is unavailable. Ask the owner to connect the store WhatsApp.',503);
-    await whatsapp.send(store.id,crypto.randomUUID(),whatsappNumber(account.phone),`Anand’s Atelier password reset\n\nYour temporary password: ${password}\n\nValid for 15 minutes. Sign in and choose a new password immediately. Do not share this password. If you did not request this reset, contact the store owner.`);
+    await whatsapp.send(store.id,crypto.randomUUID(),whatsappNumber(account.phone),`Anand’s Atelier password reset\n\nUser ID: ${account.username}\nYour temporary password: ${password}\n\nValid for 15 minutes. Sign in and choose a new password immediately. Do not share this password. If you did not request this reset, contact the store owner.`);
   },
-  savePassword:(account,password,expiresAt)=>{account.pinHash=hashPin(password);account.mustChangePassword=true;account.passwordExpiresAt=expiresAt;revokeAccountSessions(account.id);broadcast()}
+  savePassword:(account,password,expiresAt)=>{account.pinHash=hashPin(password);account.mustChangePassword=true;account.passwordExpiresAt=expiresAt;revokeAccountSessions(account.id);return broadcast()}
 });
 const developerRoutes=createDeveloperRoutes({db,save,broadcast,clean,verifyPin,hashPin,revokeAccountSessions,databaseInfo,databaseBackups});
 const server = http.createServer(async (req, res) => {
@@ -104,6 +105,7 @@ const server = http.createServer(async (req, res) => {
     res.end(JSON.stringify(data));
   };
   let user = sessions.get((req.headers.cookie || '').match(/atelier=([^;]+)/)?.[1]);
+  if(user)user=db.employees.find(account=>account.id===user.id&&!account.deletedAt);
   try {
     if(url.pathname==='/api/health')return send(storageError()?503:200,{ok:!storageError(),database:databaseInfo().type});
     if(storageError())throw storageError();
@@ -262,6 +264,14 @@ const server = http.createServer(async (req, res) => {
     }
     if(url.pathname==='/api/whatsapp/send'&&req.method==='POST'){
       let message;
+      if(body.offerId&&body.audience==='all'){
+        const offer=db.offers.find(o=>o.id===body.offerId);if(!offer)fail('Offer not found',404);
+        if(!['Owner','Cashier'].includes(user.role))fail('Owner or cashier access required',403);
+        const recipients=new Map();
+        for(const order of db.orders){if(user.role!=='Owner'&&order.store!==user.store)continue;if(offer.store!=='all'&&order.store!==offer.store)continue;const to=whatsappNumber(order.phone);if(to&&!recipients.has(to))recipients.set(to,order)}
+        for(const [to,order] of recipients)queueOffer({offer,store:order.store,to,customer:order.customer});
+        broadcast();return send(200,{queued:recipients.size});
+      }
       if(body.offerId){
         const offer=db.offers.find(o=>o.id===body.offerId),store=body.store,to=whatsappNumber(body.phone);
         if(!['Owner','Cashier'].includes(user.role)||(user.role==='Cashier'&&user.store!==store))fail('Owner or cashier access required',403);
@@ -448,6 +458,16 @@ queueNotification(order,'Design references requested');
       if(body.itemId&&!itemPayment)fail('Outfit payment record not found',404);
       const worker=db.employees.find(e=>e.id===(itemPayment?.employee||order.tailor)&&!e.deletedAt&&e.role==='Karigar');
       if(!worker)fail('Assign a karigar to this order first',409);
+      const previous=itemPayment||(order.karigarPayments||[]).find(p=>p.employee===worker.id&&!p.itemId);
+      if(body.paymentDelta!==undefined){
+        if(!previous||!Number.isFinite(previous.amount))fail('Set the work fee first');
+        if(typeof body.requestId!=='string'||!/^[a-zA-Z0-9-]{16,80}$/.test(body.requestId))fail('Reopen the payment form');
+        if(previous.history?.some(entry=>entry.requestId===body.requestId)){return send(200,{ok:true})}
+        const delta=Number(body.paymentDelta);
+        if(!body.requestId||!Number.isFinite(delta)||delta<=0||Math.abs(delta*100-Math.round(delta*100))>1e-5)fail('Enter a valid payment amount');
+        if(Number(body.expectedPaid)!==Number(previous.paid||0))fail('This payment changed. Reopen the form.',409);
+        body.note??=previous.note;body.amount=previous.amount;body.paid=Math.round(((previous.paid||0)+delta)*100)/100;
+      }
       const amount=Number(body.amount),paid=Number(body.paid);
       if(!Number.isFinite(amount)||!Number.isFinite(paid)||amount<0||paid<0||paid>amount)fail('Enter a valid work fee and payment received');
       order.karigarPayments??=[];
@@ -455,7 +475,7 @@ queueNotification(order,'Design references requested');
       if(body.itemId&&amount!==payment.amount)fail('Change the outfit work fee in its assignment controls');
       if(!payment){payment={employee:worker.id,history:[]};order.karigarPayments.push(payment)}
       Object.assign(payment,{amount,paid,note:String(body.note||'').trim().slice(0,500),updatedAt:new Date().toISOString(),updatedBy:user.id});
-      payment.history.push({amount,paid,note:payment.note,at:payment.updatedAt,by:user.id});
+      payment.history??=[];payment.history.push({requestId:body.requestId,delta:body.paymentDelta===undefined?undefined:Number(body.paymentDelta),amount,paid,note:payment.note,at:payment.updatedAt,by:user.id});
       broadcast();return send(200,{ok:true});
     }
     if (url.pathname === '/api/order') {
@@ -473,7 +493,7 @@ const o=original?structuredClone(original):null;
         Object.assign(original,o);db.activity.unshift({store:o.store,text:o.customer+' · quotation approved',at:o.quotationApproval.at});
         broadcast();return send(200,visibleOrder(user,o));
       }
-      if(body.action==='saveOutfitWork'){saveOutfitWork(o,body,user,db.employees);const changed=outfitProgress(o).filter(item=>outfitProgress(original).find(previous=>previous.id===item.id)?.status!==item.status);Object.assign(original,o);if(changed.length)queueNotification(o,'Order updated',changed);broadcast();return send(200,visibleOrder(user,o));}
+      if(body.action==='saveOutfitWork'){saveOutfitWork(o,body,user,db.employees);const changed=outfitProgress(o).filter(item=>outfitProgress(original).find(previous=>previous.id===item.id)?.status!==item.status);Object.assign(original,o);if(changed.length){queueNotification(o,'Order updated',changed);db.activity.unshift({store:o.store,text:o.customer+' · '+changed.map(item=>item.description+': '+item.status).join(', '),at:new Date().toISOString()});}broadcast();return send(200,visibleOrder(user,o));}
       if(body.action==='splitWorkFee'){splitWorkFee(o,body,user);Object.assign(original,o);broadcast();return send(200,visibleOrder(user,o));}
       if(body.action==='assignOutfit'){
         assignOutfit(o,body,user,db.employees);Object.assign(original,o);broadcast();return send(200,visibleOrder(user,o));
@@ -493,7 +513,7 @@ const o=original?structuredClone(original):null;
         Object.assign(original,o);
         const item=outfitProgress(o).find(item=>item.id===body.itemId);
         original.history.push({status:`${item.description} · ${body.status}`,at:new Date().toISOString()});
-        queueNotification(o,'Order updated',[item]);broadcast();return send(200,visibleOrder(user,o));
+        queueNotification(o,'Order updated',[item]);db.activity.unshift({store:o.store,text:o.customer+' · '+item.description+': '+item.status,at:new Date().toISOString()});broadcast();return send(200,visibleOrder(user,o));
       }
       const discountFields=['baseAmount','discountType','discountValue'];
       if(['Tailor','Karigar'].includes(user.role)&&(body.action==='generateBill'||discountFields.some(key=>body[key]!==undefined)))fail('Billing access denied',403);

@@ -421,6 +421,27 @@ await t.test('Tailors delegate at every production step without changing status 
  }
  for(const cookie of [manager,otherManager,employee,tailor,await login(artisan.id)]){const v=(await request('data',null,cookie)).data;assert.ok(v.stores.every(s=>s.id===v.employees.find(e=>e.id===(cookie===manager?'e2':cookie===otherManager?'e3':cookie===employee?'e7':cookie===tailor?'e5':artisan.id))?.store));assert.ok(v.orders.every(o=>o.store!=='s2'||cookie===otherManager));assert.ok(v.suppliers.every(s=>s.store===(cookie===otherManager?'s2':'s1')))}
 });
+await t.test('Karigar receipts support part payments, full settlement and duplicate retry protection',async()=>{
+ const saved=JSON.parse(fs.readFileSync(path.join(directory,'atelier.json'),'utf8'));
+ const candidate=saved.orders.find(o=>o.karigarPayments?.some(p=>p.itemId&&p.amount>(p.paid||0)));
+ assert.ok(candidate);const p=candidate.karigarPayments.find(p=>p.itemId&&p.amount>(p.paid||0));
+ const receipt={id:candidate.id,itemId:p.itemId,employee:p.employee,requestId:'receipt-test-123456',expectedPaid:p.paid||0,paymentDelta:1};
+ assert.equal((await request('karigar-payment',receipt,manager)).status,403);
+ assert.equal((await request('karigar-payment',receipt,owner)).status,200);assert.equal((await request('karigar-payment',receipt,owner)).status,200);
+ const changed=JSON.parse(fs.readFileSync(path.join(directory,'atelier.json'),'utf8')).orders.find(o=>o.id===candidate.id).karigarPayments.find(row=>row.itemId===p.itemId&&row.employee===p.employee);
+ assert.equal(changed.paid,(p.paid||0)+1);
+ assert.equal((await request('karigar-payment',{...receipt,requestId:'receipt-stale-123456'},owner)).status,409);
+ assert.equal((await request('karigar-payment',{...receipt,requestId:'receipt-full-123456',expectedPaid:changed.paid,paymentDelta:p.amount-changed.paid},owner)).status,200);
+ const complete=JSON.parse(fs.readFileSync(path.join(directory,'atelier.json'),'utf8')).orders.find(o=>o.id===candidate.id).karigarPayments.find(row=>row.itemId===p.itemId&&row.employee===p.employee);assert.equal(complete.paid,p.amount);
+});
+await t.test('Offer broadcasts include past customers, deduplicate and respect store access',async()=>{
+ const created=await request('offers',{title:'All customer test',description:'Test only',discount:'10%'},owner);assert.equal(created.status,200);
+ const offer=(await request('data',null,owner)).data.offers.find(o=>o.title==='All customer test');assert.ok(offer);
+ const queued=await request('whatsapp/send',{offerId:offer.id,audience:'all'},owner);assert.equal(queued.status,200);
+ const saved=JSON.parse(fs.readFileSync(path.join(directory,'atelier.json'),'utf8'));const messages=saved.messages.filter(m=>m.offerId===offer.id);assert.ok(messages.length);assert.equal(new Set(messages.map(m=>m.to)).size,messages.length);
+ const again=await request('whatsapp/send',{offerId:offer.id,audience:'all'},owner);assert.equal(again.status,200);assert.equal(JSON.parse(fs.readFileSync(path.join(directory,'atelier.json'),'utf8')).messages.filter(m=>m.offerId===offer.id).length,messages.length);
+ assert.equal((await request('whatsapp/send',{offerId:offer.id,audience:'all'},employee)).status,403);
+});
 await t.test('Disk data contains persisted order with hashed PINs',async()=>{const saved=JSON.parse(fs.readFileSync(path.join(directory,'atelier.json'),'utf8'));assert.equal(saved.orders.find(o=>o.id===order.id).status,'In stitching');assert.ok(saved.employees.every(e=>e.pinHash&&!e.pin))})
 }finally{processHandle.kill();await new Promise(r=>processHandle.once('exit',r));if(path.dirname(directory)===os.tmpdir()&&path.basename(directory).startsWith('atelier-test-'))fs.rmSync(directory,{recursive:true,force:true})}})
 

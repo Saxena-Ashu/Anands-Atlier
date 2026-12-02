@@ -5,7 +5,7 @@ export function createGatewayWhatsApp({ getStores, persist, onChange, onReady, g
   const states = new Map();
   const pending = new Map();
   let timer, nextRequestAt = 0, requestQueue = Promise.resolve();
-  const qrFetched = new Map();
+  const qrFetched = new Map(),nextMessageAt=new Map();
   const cooldowns = new Map();
   const limitKey = (path, method='GET') => method + ' ' + path.replace(/\/sessions\/[^/?]+/, '/sessions/:id').split('?')[0];
   const store = id => getStores().find(item => item.id === id);
@@ -67,10 +67,6 @@ export function createGatewayWhatsApp({ getStores, persist, onChange, onReady, g
       return;
     }
     if (remote.status === 'ready') {
-      if (remote.phone && getStores().some(other => other.id !== id && states.get(other.id)?.number === remote.phone)) {
-        update(id, { state: 'error', message: 'This WhatsApp number is already connected to another store.' });
-        return;
-      }
       update(id, { state: 'connected', number: remote.phone, connectedAt: remote.connectedAt });
     } else if (remote.status === 'qr_ready') {
       if (states.get(id)?.qr && Date.now() - (qrFetched.get(id) || 0) < 30000) return;
@@ -136,9 +132,11 @@ export function createGatewayWhatsApp({ getStores, persist, onChange, onReady, g
       }
       update(id, { state: 'disconnected' });
     }),
-    async send(id, key, to, text, document) {
+    async send(id, key, to, text, document, options={}) {
       if (!session(id) || snapshot(id).state !== 'connected') throw Object.assign(new Error('Store session is not ready'), { uncertain: false });
       try {
+        const account=session(id),at=Math.max(Date.now(),nextMessageAt.get(account)||0);nextMessageAt.set(account,at+(options.bulk?15000:3000));
+        if(at>Date.now())await new Promise(resolve=>setTimeout(resolve,at-Date.now()));
         const chatId = to + '@c.us';
         const body = document ? { chatId, ...document, caption: text } : { chatId, text };
         const result = await request(route(id) + (document ? '/messages/send-document' : '/messages/send-text'), { method: 'POST', key, body });
