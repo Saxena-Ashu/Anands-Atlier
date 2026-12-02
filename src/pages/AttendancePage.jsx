@@ -1,6 +1,5 @@
 import {FeedbackMessage} from '../components/common/Feedback';
 import Select from '../components/common/Select';
-import KarigarPaymentsPage, {AttendanceTabs} from './KarigarPaymentsPage';
 import { useState } from 'react';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { Field } from '../components/ui';
@@ -18,8 +17,7 @@ const styles = `
 `;
 
 export default function AttendancePage() {
-  const { data, store, perform, busy, notify, error, isOwner, moduleSection } = useWorkspace();
-  const [section,setSection]=useState(isOwner&&moduleSection==='karigar'?'karigar':'attendance');
+  const { data, store, perform, busy, notify, error, isOwner } = useWorkspace();
   const [selectedStore, setStore] = useState(store === 'all' ? data.stores[0]?.id : store);
   const [day, setDay] = useState(today);
   const [month, setMonth] = useState(() => today().slice(0, 7));
@@ -40,8 +38,7 @@ export default function AttendancePage() {
       notify('Daily attendance saved');
     });
   }
-  if(section==='karigar'&&isOwner)return <><AttendanceTabs active={section} onChange={setSection} owner={isOwner}/><KarigarPaymentsPage/></>;
-  return <><AttendanceTabs active={section} onChange={setSection} owner={isOwner}/><style>{styles}</style>
+  return <><style>{styles}</style>
     <section className="panel">
       <div className="section-heading"><div><h2>Daily attendance</h2><p>Mark attendance by store and date. Owners can edit today’s saved attendance.</p></div></div>
       <form onSubmit={save}>

@@ -10,6 +10,7 @@ import {matchesOrderSearch} from './lib/search';
 import { RequiredPasswordChange } from './components/auth/PasswordForm';
 import DeliveryMark, { DeliveryStyles } from './components/production/DeliveryMark';
 import AttendancePage from './pages/AttendancePage';
+import KarigarPaymentsPage from './pages/KarigarPaymentsPage';
 import WhatsAppDialog from './components/dialogs/WhatsAppDialog';
 import ShareOfferDialog from './components/dialogs/ShareOfferDialog';
 import InvoicePage from './pages/InvoicePage';
@@ -149,7 +150,7 @@ function AtelierApp() {
     approvals = orders.filter(o => o.status === 'Awaiting approval'),
     ready = orders.filter(o => o.status === 'Ready for delivery'),
     balance = orders.reduce((s, o) => s + o.amount - o.paid, 0);
-  const nav = [['WORKSPACE', [['Overview', 'grid'], ['Orders', 'orders'], ['Quotations', 'bill'], ['Customers', 'users'], ['Billing & payments', 'wallet']]], ['MANAGEMENT', [['Stores', 'store'], ['Attendance', 'users'], ['Expenses', 'wallet'], ['Team & access', 'users'], ['Offers & campaigns', 'tag']]]];
+  const nav = [['WORKSPACE', [['Overview', 'grid'], ['Orders', 'orders'], ['Quotations', 'bill'], ['Customers', 'users'], ['Billing & payments', 'wallet']]], ['MANAGEMENT', [['Stores', 'store'], ['Attendance', 'users'], ['Karigar order payments', 'wallet'], ['Expenses', 'wallet'], ['Team & access', 'users'], ['Offers & campaigns', 'tag']]]];
   const openOrder = o => {
       setSelected(o.id);
       setModal('order');
@@ -195,7 +196,7 @@ function AtelierApp() {
     connected,
     trackForm
   };
-  return <WorkspaceContext.Provider value={workspace}><div className={'app-shell '+(sidebarCollapsed?'sidebar-compact ':'')+(mobileOpen?'mobile-nav-open':'')}><button className="sidebar-backdrop" aria-label="Close navigation" onClick={()=>setMobileOpen(false)}/><aside id="workspace-navigation" className="sidebar" inert={isMobile&&!mobileOpen}><div className="sidebar-brand"><Brand /></div><div className="sidebar-scroll"><div className="workspace-label"><span className="workspace-icon"><Icon name="store" size={17} /></span><div>Atelier workspace<small>{isOwner ? 'Owner workspace' : user.role + ' workspace'}</small></div><Icon name="down" size={14} /></div><nav>{nav.map(([title, items]) => <div className="nav-group" key={title}><button className="nav-group-toggle" aria-label={title==='WORKSPACE'?'Toggle Workspace category':'Toggle Management category'} aria-expanded={!collapsedGroups[title]} onClick={()=>setCollapsedGroups(previous=>({...previous,[title]:!previous[title]}))}><span>{title}</span><Icon name="chevron" size={13}/></button><div className="nav-group-content" hidden={!!collapsedGroups[title]&&!(sidebarCollapsed&&!isMobile)}>{items.filter(([n]) => (!['Tailor','Karigar'].includes(user.role)||!['Customers','Quotations'].includes(n)) && (isManager || !['Billing & payments', 'Stores', 'Attendance', 'Expenses', 'Team & access', 'Offers & campaigns'].includes(n))).map(([n, icon]) => <button key={n} title={n} aria-label={n} className={page === n ? 'nav-item active' : 'nav-item'} onClick={() => {
+  return <WorkspaceContext.Provider value={workspace}><div className={'app-shell '+(sidebarCollapsed?'sidebar-compact ':'')+(mobileOpen?'mobile-nav-open':'')}><button className="sidebar-backdrop" aria-label="Close navigation" onClick={()=>setMobileOpen(false)}/><aside id="workspace-navigation" className="sidebar" inert={isMobile&&!mobileOpen}><div className="sidebar-brand"><Brand /></div><div className="sidebar-scroll"><div className="workspace-label"><span className="workspace-icon"><Icon name="store" size={17} /></span><div>Atelier workspace<small>{isOwner ? 'Owner workspace' : user.role + ' workspace'}</small></div><Icon name="down" size={14} /></div><nav>{nav.map(([title, items]) => <div className="nav-group" key={title}><button className="nav-group-toggle" aria-label={title==='WORKSPACE'?'Toggle Workspace category':'Toggle Management category'} aria-expanded={!collapsedGroups[title]} onClick={()=>setCollapsedGroups(previous=>({...previous,[title]:!previous[title]}))}><span>{title}</span><Icon name="chevron" size={13}/></button><div className="nav-group-content" hidden={!!collapsedGroups[title]&&!(sidebarCollapsed&&!isMobile)}>{items.filter(([n]) => (n!=='Karigar order payments'||isOwner) && (!['Tailor','Karigar'].includes(user.role)||!['Customers','Quotations'].includes(n)) && (isManager || !['Billing & payments', 'Stores', 'Attendance', 'Expenses', 'Team & access', 'Offers & campaigns'].includes(n))).map(([n, icon]) => <button key={n} title={n} aria-label={n} className={page === n ? 'nav-item active' : 'nav-item'} onClick={() => {
               setModuleSection('');setPage(n);setMobileOpen(false);
               setSearch('');
               setFilter('All orders');
@@ -210,6 +211,7 @@ function AtelierApp() {
 {page === 'Billing & payments' && <BillingPage />}
 {page === 'Stores' && <StoresPage />}
 {page === 'Attendance' && isManager && <AttendancePage />}
+{page === 'Karigar order payments' && isOwner && <KarigarPaymentsPage />}
 {page === 'Expenses' && isManager && <ExpensesPage />}
 {page === 'Team & access' && <TeamPage />}
 {page === 'Offers & campaigns' && <OffersPage />}
