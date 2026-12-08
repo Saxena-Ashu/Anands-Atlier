@@ -108,7 +108,7 @@ const server = http.createServer(async (req, res) => {
   let user = sessions.get((req.headers.cookie || '').match(/atelier=([^;]+)/)?.[1]);
   if(user)user=db.employees.find(account=>account.id===user.id&&!account.deletedAt);
   try {
-    if(url.pathname==='/api/health')return send(storageError()?503:200,{ok:!storageError(),database:databaseInfo().type});
+    if(url.pathname==='/api/health')return send(storageError()?503:200,{ok:!storageError(),database:databaseInfo().type,revision:process.env.RENDER_GIT_COMMIT||null,features:{automaticOfferSharing:true}});
     if(storageError())throw storageError();
     if(req.method==='POST'&&req.headers.origin){
       if(!allowedRequestOrigin(req.headers.origin,{production:process.env.NODE_ENV==='production',publicUrl:publicAppUrl(),host:req.headers.host}))fail('Request origin is not allowed',403);

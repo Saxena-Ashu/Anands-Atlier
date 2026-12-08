@@ -15,6 +15,7 @@ async function request(endpoint,body,cookie){const r=await fetch(base+endpoint,{
 async function login(id){return (await request('login',{id,pin:'1234'})).cookie}
 await test('Complete tailoring workflow, live stream, persistence and access boundaries',async t=>{await ready;try{
 await t.test('Unauthenticated users cannot read private records',async()=>{assert.equal((await request('data')).status,401)})
+await t.test('Public health identifies support for automatic offer sharing without exposing private data',async()=>{const health=await request('health');assert.equal(health.status,200);assert.equal(health.data.features.automaticOfferSharing,true);assert.ok(!JSON.stringify(health.data).includes('mongodb+srv:'))});
 await t.test('Temporary-password users must change credentials before accessing the workspace',async()=>{
  const signIn=await request('login',{id:'password-test',pin:'Temporary123!'});assert.equal(signIn.status,200);assert.equal(signIn.data.mustChangePassword,true);
  assert.equal((await request('data',null,signIn.cookie)).status,403);
