@@ -7,11 +7,13 @@ export async function api(path, body) {
     body: JSON.stringify(body)
   } : {});
   if (r.status === 401 && path !== 'login') window.dispatchEvent(new Event('atelier-session-expired'));
-  const d = await r.json();
+  const d = await r.json().catch(()=>null);
   if (!r.ok) {
-    if(path==='order'&&body?.action&&d.error==='Invalid order action')throw Error('The backend is running an older version. In its terminal, press Ctrl+C and run npm start, then try again.');
-    throw Error(d.error || 'Request failed');
+    if([502,503,504].includes(r.status)&&!d?.error)throw Error('The backend is temporarily unavailable. Wait a moment and try again. If this continues, check the Render service logs.');
+    if(path==='order'&&body?.action&&d?.error==='Invalid order action')throw Error('The backend is running an older version. In its terminal, press Ctrl+C and run npm start, then try again.');
+    throw Error(d?.error || `Request failed (${r.status})`);
   }
+  if(!d)throw Error('The backend returned an invalid response. Refresh the page and try again.');
   return d;
 }
 

@@ -32,6 +32,7 @@ import { useEffect, useState } from 'react';
 import { Icon, Brand, Status, Field, SharedStyles } from './components/ui';
 import { money, date } from './lib/format';
 import { api } from './lib/api';
+import {syncWorkspace} from './lib/workspace-sync.js';
 import { WorkspaceContext } from './context/WorkspaceContext';
 import PublicOfferPage from './pages/PublicOfferPage';
 import OverviewPage from './pages/OverviewPage';
@@ -94,13 +95,7 @@ function AtelierApp() {
   }, []);
   useEffect(() => {
     if (!user||user.mustChangePassword||user.role==='Developer') return;
-    const es = new EventSource('/api/events');
-    es.onmessage = e => {
-      setData(JSON.parse(e.data));
-      setConnected(true);
-    };
-    es.onerror = () => setConnected(false);
-    return () => es.close();
+    return syncWorkspace({load:()=>api('data'),onData:setData,onConnection:setConnected});
   }, [user]);
   useEffect(() => {
     if (toast) {
