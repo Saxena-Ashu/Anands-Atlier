@@ -442,6 +442,17 @@ await t.test('Offer broadcasts include past customers, deduplicate and respect s
  const again=await request('whatsapp/send',{offerId:offer.id,audience:'all'},owner);assert.equal(again.status,200);assert.equal(JSON.parse(fs.readFileSync(path.join(directory,'atelier.json'),'utf8')).messages.filter(m=>m.offerId===offer.id).length,messages.length);
  assert.equal((await request('whatsapp/send',{offerId:offer.id,audience:'all'},employee)).status,403);
 });
+await t.test('Creating an offer automatically queues the selected store or all stores once',async()=>{
+ const otherCustomer=await request('orders',{customer:'Other store offer customer',phone:'+918888888888',garment:'Kurta',store:'s2',due:'2027-01-12',fabric:'Linen',amount:1000,paid:0},owner);assert.equal(otherCustomer.status,200);
+ const count=id=>JSON.parse(fs.readFileSync(path.join(directory,'atelier.json'),'utf8')).messages.filter(m=>m.offerId===id);
+ const single=await request('offers',{title:'Single store auto',description:'Test',store:'s1',requestId:'auto-offer-single-123456'},owner);
+ assert.equal(single.status,200);assert.ok(single.data.queued>0);assert.ok(count(single.data.id).every(m=>m.store==='s1'));assert.equal(count(single.data.id).length,single.data.queued);
+ const retry=await request('offers',{title:'Single store auto',description:'Test',store:'s1',requestId:'auto-offer-single-123456'},owner);assert.equal(retry.data.id,single.data.id);assert.equal(count(single.data.id).length,single.data.queued);
+ const all=await request('offers',{title:'All stores auto',description:'Test',store:''},owner);assert.equal(all.status,200);assert.ok(count(all.data.id).some(m=>m.store==='s2'));assert.equal(new Set(count(all.data.id).map(m=>m.to)).size,count(all.data.id).length);
+ assert.equal((await request('offers',{title:'Bad scope',description:'Test',store:'s2'},manager)).status,403);
+ const local=await request('offers',{title:'Cashier auto',description:'Test'},manager);assert.equal(local.status,200);assert.ok(count(local.data.id).every(m=>m.store==='s1'));
+ assert.equal((await request('offers',{title:'Unknown store',description:'Test',store:'missing'},owner)).status,400);
+});
 await t.test('Disk data contains persisted order with hashed PINs',async()=>{const saved=JSON.parse(fs.readFileSync(path.join(directory,'atelier.json'),'utf8'));assert.equal(saved.orders.find(o=>o.id===order.id).status,'In stitching');assert.ok(saved.employees.every(e=>e.pinHash&&!e.pin))})
 }finally{processHandle.kill();await new Promise(r=>processHandle.once('exit',r));if(path.dirname(directory)===os.tmpdir()&&path.basename(directory).startsWith('atelier-test-'))fs.rmSync(directory,{recursive:true,force:true})}})
 

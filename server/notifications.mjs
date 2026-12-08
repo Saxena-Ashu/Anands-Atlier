@@ -20,12 +20,12 @@ export function publicAppUrl() {
 }
 const invoiceEvents = ['Bill finalised', 'Invoice updated', 'Payment reminder'];
 const pending=['waiting_connection','waiting_public_url','queued','sending'];
-function enqueue({store,to,event,orderId,offerId,text,expiresAt,route}){
+function enqueue({store,to,event,orderId,offerId,text,expiresAt,route},persist=true){
   db.messages??=[];
   const existing=db.messages.find(m=>m.store===store&&m.to===to&&m.event===event&&m.orderId===orderId&&m.offerId===offerId&&m.text===text&&pending.includes(m.state));
   if(existing)return existing;
   const message={id:crypto.randomUUID(),store,to,event,orderId,offerId,text,expiresAt,route,state:event==='Design references requested'&&!publicAppUrl()?'waiting_public_url':whatsapp.state(store)==='connected'?'queued':'waiting_connection',created:new Date().toISOString()};
-  db.messages.unshift(message);save();return message;
+  db.messages.unshift(message);if(persist)save();return message;
 }
 function link(route){const base=publicAppUrl();return base?`${base}/${route}`:''}
 export function queueNotification(order,event,changedOutfits){
@@ -42,10 +42,10 @@ export function queueNotification(order,event,changedOutfits){
   }
   return enqueue({store:order.store,to,event,orderId:order.id,text:`Hello ${order.customer},\n\n${detail}\n\nAnand’s Atelier`,expiresAt,route});
 }
-export function queueOffer({offer,store,to,customer}){
+export function queueOffer({offer,store,to,customer,persist=true}){
   const previous=(db.messages||[]).find(m=>m.offerId===offer.id&&m.to===to&&!['failed','expired'].includes(m.state));if(previous)return previous;
   const route='?offer='+offer.id;
-  return enqueue({store,to,event:'Offer shared',offerId:offer.id,route,expiresAt:offer.until?new Date(offer.until+'T23:59:59+05:30').toISOString():undefined,text:`Hello ${customer},\n\n${offer.title}\n${offer.description}${offer.until?'\nValid through '+offer.until:''}\n\nAnand’s Atelier`});
+  return enqueue({store,to,event:'Offer shared',offerId:offer.id,route,expiresAt:offer.until?new Date(offer.until+'T23:59:59+05:30').toISOString():undefined,text:`Hello ${customer},\n\n${offer.title}\n${offer.description}${offer.until?'\nValid through '+offer.until:''}\n\nAnand’s Atelier`},persist);
 }
 export function recoverQueue(){for(const message of db.messages||[])if(message.state==='sending'){message.state='needs_review';message.error='The app restarted before the send was confirmed. Check the WhatsApp chat before retrying.'}save()}
 const inFlight=new Map();

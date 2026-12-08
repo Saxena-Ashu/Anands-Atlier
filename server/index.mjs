@@ -1,3 +1,4 @@
+import {offerRecipients} from './offer-audience.mjs';
 import {allowedRequestOrigin} from './request-origin.mjs';
 import {receiveCustomerPayment} from './customer-payments.mjs';
 import {assignmentFor,seesOutfit,hasAssignedWork,assignOutfit,splitWorkFee,saveOutfitWork} from './outfit-assignment.mjs';
@@ -267,9 +268,8 @@ const server = http.createServer(async (req, res) => {
       if(body.offerId&&body.audience==='all'){
         const offer=db.offers.find(o=>o.id===body.offerId);if(!offer)fail('Offer not found',404);
         if(!['Owner','Cashier'].includes(user.role))fail('Owner or cashier access required',403);
-        const recipients=new Map();
-        for(const order of db.orders){if(user.role!=='Owner'&&order.store!==user.store)continue;if(offer.store!=='all'&&order.store!==offer.store)continue;const to=whatsappNumber(order.phone);if(to&&!recipients.has(to))recipients.set(to,order)}
-        for(const [to,order] of recipients)queueOffer({offer,store:order.store,to,customer:order.customer});
+        const recipients=offerRecipients(db.orders,offer,user);
+        for(const [to,order] of recipients)queueOffer({offer,store:order.store,to,customer:order.customer,persist:false});
         broadcast();return send(200,{queued:recipients.size});
       }
       if(body.offerId){
@@ -702,16 +702,20 @@ if (db.stores.length >= 3) fail('You can have up to 3 stores');
     if (url.pathname === '/api/offers') {
       if (!['Owner', 'Cashier'].includes(user.role)) fail('Owner or cashier access required', 403);
       if (!body.title?.trim() || !body.description?.trim()) fail('Add a title and message');
-      db.offers.unshift({
-        ...body,
-        store: user.store,
-        id: crypto.randomUUID(),
-        created: new Date().toISOString()
-      });
+      const store=user.role==='Owner'?(body.store||'all'):user.store;
+      if(user.role!=='Owner'&&body.store&&body.store!==user.store)fail('Access denied',403);
+      if(store!=='all'&&!db.stores.some(s=>s.id===store))fail('Select a valid store');
+      if(body.until&&(!/^\d{4}-\d{2}-\d{2}$/.test(body.until)||!Number.isFinite(Date.parse(body.until+'T23:59:59+05:30'))))fail('Choose a valid expiry date');
+      if(body.image&&(typeof body.image!=='string'||!/^data:image\/(png|jpeg|webp);base64,/.test(body.image)||body.image.length>5600000))fail('Choose a valid offer image under 4 MB');
+      if(body.requestId&&(!/^[a-zA-Z0-9-]{16,80}$/.test(body.requestId)))fail('Invalid offer request');
+      const previous=body.requestId&&db.offers.find(o=>o.requestId===body.requestId&&o.createdBy===user.id);
+      if(previous)return send(200,{ok:true,id:previous.id,queued:previous.recipientCount||0});
+      const offer={title:body.title.trim().slice(0,200),description:body.description.trim().slice(0,2000),until:body.until||'',image:body.image||'',discount:String(body.discount||'').slice(0,100),store,id:crypto.randomUUID(),created:new Date().toISOString(),createdBy:user.id,requestId:body.requestId};
+      const recipients=offerRecipients(db.orders,offer,user);
+      offer.recipientCount=recipients.size;db.offers.unshift(offer);
+      for(const [to,order] of recipients)queueOffer({offer,store:order.store,to,customer:order.customer,persist:false});
       broadcast();
-      return send(200, {
-        ok: true
-      });
+      return send(200,{ok:true,id:offer.id,queued:recipients.size});
     }
     fail('Not found', 404);
   } catch (e) {
