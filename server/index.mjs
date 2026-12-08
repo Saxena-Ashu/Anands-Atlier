@@ -699,6 +699,19 @@ if (db.stores.length >= 3) fail('You can have up to 3 stores');
         ok: true
       });
     }
+    if(url.pathname==='/api/offers/delete'){
+      if(req.method!=='POST')fail('Method not allowed',405);
+      if(!['Owner','Cashier'].includes(user.role))fail('Owner or cashier access required',403);
+      const offer=db.offers.find(o=>o.id===body.id);if(!offer)fail('Offer not found',404);
+      if(user.role!=='Owner'&&offer.store!==user.store)fail('Access denied',403);
+      const messages=(db.messages||[]).filter(m=>m.offerId===offer.id);
+      if(messages.some(m=>m.state==='sending'))fail('A message for this offer is being sent. Try deleting it once sending finishes.',409);
+      for(const message of messages)if(['queued','waiting_connection','waiting_public_url','failed','awaiting_configuration'].includes(message.state)){
+        message.state='cancelled';message.error='Offer deleted. This message will not be sent.';
+      }
+      db.offers=db.offers.filter(o=>o.id!==offer.id);
+      await broadcast();return send(200,{ok:true});
+    }
     if (url.pathname === '/api/offers') {
       if (!['Owner', 'Cashier'].includes(user.role)) fail('Owner or cashier access required', 403);
       if (!body.title?.trim() || !body.description?.trim()) fail('Add a title and message');

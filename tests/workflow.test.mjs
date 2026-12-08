@@ -454,6 +454,21 @@ await t.test('Creating an offer automatically queues the selected store or all s
  const local=await request('offers',{title:'Cashier auto',description:'Test'},manager);assert.equal(local.status,200);assert.ok(count(local.data.id).every(m=>m.store==='s1'));
  assert.equal((await request('offers',{title:'Unknown store',description:'Test',store:'missing'},owner)).status,400);
 });
+await t.test('Offer deletion checks store access, removes the public offer and cancels unsent messages',async()=>{
+ const created=await request('offers',{title:'Delete campaign',description:'Test',store:'s1'},owner);assert.equal(created.status,200);
+ const offer=(await request('data',null,owner)).data.offers.find(o=>o.id===created.data.id);assert.ok(Number.isFinite(Date.parse(offer.created)));
+ assert.equal((await request('offers/delete',{id:offer.id},employee)).status,403);
+ assert.equal((await request('offers/delete',{id:offer.id},otherManager)).status,403);
+ const global=await request('offers',{title:'Global campaign',description:'Test'},owner);
+ assert.equal((await request('offers/delete',{id:global.data.id},manager)).status,403);
+ assert.equal((await request('offers/delete',{id:offer.id},manager)).status,200);
+ assert.equal((await request('offer?id='+offer.id)).status,404);
+ assert.ok(!(await request('data',null,owner)).data.offers.some(o=>o.id===offer.id));
+ const messages=JSON.parse(fs.readFileSync(path.join(directory,'atelier.json'),'utf8')).messages.filter(m=>m.offerId===offer.id);assert.ok(messages.length);assert.ok(messages.every(m=>m.state==='cancelled'));
+ assert.equal((await request('whatsapp/retry',{id:messages[0].id},owner)).status,409);
+ assert.equal((await request('offers/delete',{id:offer.id},owner)).status,404);
+ assert.equal((await request('offers/delete',{id:global.data.id},owner)).status,200);
+});
 await t.test('Disk data contains persisted order with hashed PINs',async()=>{const saved=JSON.parse(fs.readFileSync(path.join(directory,'atelier.json'),'utf8'));assert.equal(saved.orders.find(o=>o.id===order.id).status,'In stitching');assert.ok(saved.employees.every(e=>e.pinHash&&!e.pin))})
 }finally{processHandle.kill();await new Promise(r=>processHandle.once('exit',r));if(path.dirname(directory)===os.tmpdir()&&path.basename(directory).startsWith('atelier-test-'))fs.rmSync(directory,{recursive:true,force:true})}})
 

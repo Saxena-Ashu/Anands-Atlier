@@ -15,7 +15,7 @@ const styles=`
 
 const stateNames={disconnected:'Not linked',starting:'Starting OpenWA',qr:'Scan QR code',linking:'Linking device',connected:'Connected',reconnecting:'Reconnecting',unpaired:'Scan again',error:'Action needed'};
 
-const messageNames={waiting_public_url:'Needs customer URL',waiting_connection:'Waiting for connection',queued:'Queued',sending:'Sending',accepted:'Submitted to WhatsApp',failed:'Failed',needs_review:'Check chat',expired:'Expired',awaiting_configuration:'Old unsent message'};
+const messageNames={waiting_public_url:'Needs customer URL',waiting_connection:'Waiting for connection',queued:'Queued',sending:'Sending',accepted:'Submitted to WhatsApp',failed:'Failed',cancelled:'Cancelled',needs_review:'Check chat',expired:'Expired',awaiting_configuration:'Old unsent message'};
 
 export default function WhatsAppDialog(){
 
