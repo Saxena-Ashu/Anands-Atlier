@@ -1,0 +1,5 @@
+import {Field} from '../ui';
+export default function SalaryFields({employee}){
+ const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata'}).format(new Date());
+ return <fieldset className="salary-settings" style={{border:'1px solid #e3dcc7',borderRadius:8,padding:16,margin:'18px 0'}}><legend style={{padding:'0 8px',fontSize:14}}>Attendance-based monthly salary</legend><div className="form-grid"><Field label="Monthly salary (₹)" name="monthlySalary" type="number" min="0" max="999999999.99" step="0.01" defaultValue={employee?.monthlySalary||0} required/><Field label="Salary effective from / joining date" name="salaryEffectiveFrom" type="date" defaultValue={employee?.salaryEffectiveFrom||today} required/></div><input type="hidden" name="salaryRevision" value={employee?.salaryRevision||0}/><p style={{fontSize:12,lineHeight:1.7}}>Monthly salary ÷ calendar days × recorded paid day units. Present, paid leave, weekly off and holidays count as 1; half day as 0.5; absent and unpaid leave as 0. Set 0 for work-fee-only karigars. Posted months stay unchanged.</p></fieldset>;
+}

@@ -3,10 +3,9 @@ import Select from '../components/common/Select';
 import { useState } from 'react';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { Field } from '../components/ui';
-import { money } from '../lib/format';
 
 const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
-const statuses = ['Present', 'Half day', 'Absent', 'Paid leave', 'Unpaid leave'];
+const statuses = ['Present', 'Half day', 'Absent', 'Paid leave', 'Unpaid leave', 'Weekly off', 'Holiday'];
 const styles = `
 .attendance-controls{display:flex;gap:18px;flex-wrap:wrap;padding:0 21px}
 .attendance-controls .field{min-width:180px}
@@ -17,14 +16,12 @@ const styles = `
 `;
 
 export default function AttendancePage() {
-  const { data, store, perform, busy, notify, error, isOwner } = useWorkspace();
+  const { data, store, perform, busy, notify, error, isOwner,openModule } = useWorkspace();
   const [selectedStore, setStore] = useState(store === 'all' ? data.stores[0]?.id : store);
   const [day, setDay] = useState(today);
   const [month, setMonth] = useState(() => today().slice(0, 7));
   const [draft, setDraft] = useState({});
   const [editing, setEditing] = useState({});
-  const [workingDays, setWorkingDays] = useState('');
-  const [salaries, setSalaries] = useState({});
   const employees = data.employees.filter(employee => employee.store === selectedStore && employee.role !== 'Owner');
   const records = (data.attendance || []).filter(record => record.store === selectedStore);
   const daily = records.filter(record => record.date === day);
@@ -63,26 +60,9 @@ export default function AttendancePage() {
       </form>
     </section>
     <section className="panel attendance-month">
-      <div className="section-heading"><div><h2>Monthly salary estimate</h2><p>Enter the scheduled working days and each employee’s full monthly salary.</p></div></div>
-      <div className="attendance-controls">
-        <Field label="Month" type="month" value={month} onChange={event => setMonth(event.target.value)} />
-        <Field label="Scheduled working days" type="number" min="1" max="31" value={workingDays} onChange={event => setWorkingDays(event.target.value)} />
-      </div>
-      <p className="attendance-hint">Present and paid leave count as one paid day. Half days count as 0.5. Estimates use recorded paid days only, before deductions or overtime.</p>
-      <div className="table-wrap"><table><thead><tr><th>Employee</th><th>Present</th><th>Half days</th><th>Absent</th><th>Paid leave</th><th>Unpaid leave</th><th>Unmarked working days</th><th>Paid days</th><th>Monthly salary (₹)</th><th>Estimated pay</th></tr></thead><tbody>
-        {employees.map(employee => {
-          const entries = monthly.filter(record => record.employee === employee.id);
-          const counts = statuses.map(status => entries.filter(record => record.status === status).length);
-          const paid = counts[0] + counts[1] / 2 + counts[3];
-          const salary = salaries[employee.id] ?? '';
-          const validDays = Number.isInteger(Number(workingDays)) && Number(workingDays) >= Math.max(1, entries.length) && Number(workingDays) <= 31;
-          return <tr key={employee.id}><td>{employee.name}</td>{counts.map((count, i) => <td key={statuses[i]}>{count}</td>)}
-            <td>{validDays ? Number(workingDays) - entries.length : '—'}</td><td>{paid}</td>
-            <td><input className="attendance-input" aria-label={employee.name + ' monthly salary'} type="number" min="0" step="0.01" value={salary} onChange={event => setSalaries({ ...salaries, [employee.id]: event.target.value })} /></td>
-            <td>{validDays && salary !== '' && Number(salary) >= 0 ? money(Math.round(Number(salary) * paid / Number(workingDays) * 100) / 100) : '—'}</td>
-          </tr>;
-        })}
-      </tbody></table></div>
+      <div className="section-heading"><div><h2>Monthly attendance summary</h2><p>Salary settings, calculations and payment history are maintained in the employee ledger.</p></div><button className="secondary" onClick={()=>openModule('Employee & karigar ledgers')}>Open ledgers</button></div>
+      <div className="attendance-controls"><Field label="Month" type="month" value={month} onChange={event=>setMonth(event.target.value)}/></div>
+      <div className="table-wrap"><table><thead><tr><th>Employee</th>{statuses.map(status=><th key={status}>{status}</th>)}<th>Paid day units</th></tr></thead><tbody>{employees.map(employee=>{const entries=monthly.filter(r=>r.employee===employee.id),counts=statuses.map(status=>entries.filter(r=>r.status===status).length),paid=entries.reduce((n,r)=>n+(['Present','Paid leave','Weekly off','Holiday'].includes(r.status)?1:r.status==='Half day'?.5:0),0);return <tr key={employee.id}><td>{employee.name}</td>{counts.map((count,index)=><td key={statuses[index]}>{count}</td>)}<td>{paid}</td></tr>})}</tbody></table></div>
     </section>
   </>;
 }

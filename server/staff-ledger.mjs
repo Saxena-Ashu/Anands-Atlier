@@ -1,3 +1,5 @@
+import {ledgerAllocations} from '../shared/payroll.mjs';
+import {staffLedgerRows} from '../shared/staff-ledger.mjs';
 import crypto from 'node:crypto';
 const fail=(message,status=400)=>{throw Object.assign(Error(message),{status})};
 export function addStaffLedgerEntry(db,body,user){
@@ -11,7 +13,10 @@ export function addStaffLedgerEntry(db,body,user){
  const date=String(body.date||'');if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!Number.isFinite(Date.parse(date))||new Date(date+'T12:00:00Z').toISOString().slice(0,10)!==date||date>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata'}).format(new Date()))fail('Choose a valid date not in the future');
  db.employeeLedger??=[];
  const previous=db.employeeLedger.find(r=>r.requestId===body.requestId);
- if(previous){if(previous.employee!==employee.id||previous.type!==body.type||previous.amount!==value||previous.method!==(body.type==='payment'?body.method:undefined)||previous.date!==date||previous.note!==String(body.note||'').trim().slice(0,500))fail('This payment reference was already used for different details',409);return {entry:previous,duplicate:true}}
- const entry={id:crypto.randomUUID(),employee:employee.id,store:employee.store,type:body.type,amount:value,method:body.type==='payment'?body.method:undefined,date,at:date+'T12:00:00+05:30',createdAt:new Date().toISOString(),note:String(body.note||'').trim().slice(0,500),by:user.id,requestId:body.requestId};
+ if(previous){if(previous.employee!==employee.id||previous.type!==body.type||previous.amount!==value||previous.method!==(body.type==='payment'?body.method:undefined)||previous.date!==date||previous.note!==String(body.note||'').trim().slice(0,500)||(previous.against||'')!==String(body.against||''))fail('This payment reference was already used for different details',409);return {entry:previous,duplicate:true}}
+ const against=String(body.against||'');
+ if(body.type==='payment'&&against){const due=ledgerAllocations(staffLedgerRows(db).filter(r=>r.employee===employee.id)).dues.find(d=>d.id===against&&d.source!=='work');if(!due)fail('Choose a salary or other due voucher for this employee');if(value>due.remaining)fail('Payment exceeds this voucher’s remaining balance. Refresh the ledger.',409)}
+ const id=crypto.randomUUID();
+ const entry={id,voucherNo:(body.type==='payment'?'PAY':'JRN')+'-'+date.replaceAll('-','')+'-'+id.slice(0,8).toUpperCase(),against:body.type==='payment'?against:undefined,employee:employee.id,store:employee.store,type:body.type,amount:value,method:body.type==='payment'?body.method:undefined,date,at:date+'T12:00:00+05:30',createdAt:new Date().toISOString(),note:String(body.note||'').trim().slice(0,500),by:user.id,requestId:body.requestId};
  db.employeeLedger.push(entry);return {entry,duplicate:false};
 }

@@ -504,6 +504,20 @@ await t.test('Extra payment received during bill generation keeps the original a
  await request('order',{id,action:'approveQuotation'},owner);const result=await request('order',{id,action:'generateBill',baseAmount:1000,paid:300,paymentMethod:'Current Account'},owner);assert.equal(result.status,200);
  const rows=(await request('data',null,owner)).data.expenses.filter(r=>r.orderId===id&&r.direction==='in');assert.equal(rows.length,2);assert.equal(rows.find(r=>r.amount===100).method,'CC');assert.equal(rows.find(r=>r.amount===200).method,'Current Account');
 });
+await t.test('Attendance salary setup, calculation, posting and dated part-payment details work through the API',async()=>{
+ const created=await request('employees',{username:'payroll-worker',name:'Payroll worker',role:'Tailor',store:'s1',pin:'1234',monthlySalary:31000,salaryEffectiveFrom:'2026-01-01'},owner);assert.equal(created.status,200);
+ const person=(await request('data',null,owner)).data.employees.find(e=>e.username==='payroll-worker');assert.equal(person.monthlySalary,31000);const workerCookie=await login(person.id);
+ assert.equal((await request('data',null,manager)).data.employees.find(e=>e.id===person.id).monthlySalary,undefined);
+ assert.equal((await request('data',null,workerCookie)).data.employees.find(e=>e.id===person.id).monthlySalary,31000);
+ const path='payroll?employee='+person.id+'&period=2026-01';assert.equal((await request(path,null,manager)).status,403);const incomplete=await request(path,null,owner);assert.equal(incomplete.status,200);assert.equal(incomplete.data.calculation.canPost,false);
+ for(let day=1;day<=31;day++)assert.equal((await request('attendance',{store:'s1',date:'2026-01-'+String(day).padStart(2,'0'),entries:{[person.id]:day===1?'Absent':day===2?'Half day':day===3?'Weekly off':'Present'}},owner)).status,200);
+ const preview=await request(path,null,owner);assert.equal(preview.status,200);assert.equal(preview.data.calculation.amount,29500);assert.equal(preview.data.calculation.canPost,true);
+ const post={employee:person.id,period:'2026-01',requestId:'api-payroll-post-123456',fingerprint:preview.data.fingerprint};assert.equal((await request('payroll',post,manager)).status,403);const posted=await request('payroll',post,owner);assert.equal(posted.status,200);assert.equal((await request('payroll',post,owner)).data.duplicate,true);
+ assert.equal((await request(path,null,workerCookie)).data.posted.voucherNo,posted.data.entry.voucherNo);
+ const pay={employee:person.id,type:'payment',against:posted.data.entry.id,amount:5000,method:'Current Account',date:'2026-02-01',note:'Part January salary',requestId:'api-payroll-pay-123456'};assert.equal((await request('employee-ledger',pay,owner)).status,200);assert.equal((await request('employee-ledger',pay,owner)).status,200);
+ const ledger=(await request('data',null,workerCookie)).data.staffLedger;assert.equal(ledger.filter(r=>r.type==='due').length,1);assert.equal(ledger.filter(r=>r.type==='payment').length,1);assert.equal(ledger.find(r=>r.type==='payment').date,'2026-02-01');
+ const oldEdit={id:person.id,name:person.name,role:person.role,store:person.store,monthlySalary:32000,salaryEffectiveFrom:'2026-01-01'};assert.equal((await request('employees/edit',oldEdit,owner)).status,409);assert.equal((await request('employees/edit',{...oldEdit,salaryEffectiveFrom:'2026-02-01'},owner)).status,200);assert.equal((await request(path,null,owner)).data.posted.calculation.amount,29500);
+});
 await t.test('Disk data contains persisted order with hashed PINs',async()=>{const saved=JSON.parse(fs.readFileSync(path.join(directory,'atelier.json'),'utf8'));assert.equal(saved.orders.find(o=>o.id===order.id).status,'In stitching');assert.ok(saved.employees.every(e=>e.pinHash&&!e.pin))})
 }finally{processHandle.kill();await new Promise(r=>processHandle.once('exit',r));if(path.dirname(directory)===os.tmpdir()&&path.basename(directory).startsWith('atelier-test-'))fs.rmSync(directory,{recursive:true,force:true})}})
 

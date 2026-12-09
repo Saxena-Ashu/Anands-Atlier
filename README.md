@@ -65,6 +65,14 @@ This keeps API calls, HttpOnly login cookies, images, payment QR codes and Serve
 - Owners can settle up to 100 selected work fees together. All balances are validated before any change; retries do not double-pay.
 - Employee & karigar ledgers show amounts due, payments and running balances. Owners can record wages, other dues and payments; other users see only their own ledger. Settle order work fees through Karigar order payments.
 
+## Attendance salary and voucher ledgers
+
+Set each employee's monthly salary and effective/joining date in Create member or Edit member. Salary is attendance-based for everyone: monthly rate divided by calendar days in that month, multiplied by paid day units. Present, paid leave, weekly off and holiday count as one; half day as 0.5; absent and unpaid leave as zero. Days before the salary start date are excluded. Complete every eligible attendance day before posting; unmarked days are never assumed paid or absent.
+
+In Employee & karigar ledgers, select an account, choose Calculate salary and select the month. Review the day-by-day calculation and existing payments, then Post salary voucher after the month ends. Posting creates the amount due once for that employee/month. The saved calculation stays unchanged after later attendance or rate changes; subsequent rates must start after already-posted periods. Set salary to zero for work-fee-only karigars.
+
+Record part or full payments against the salary voucher, or on account. On-account payments and advances apply to the earliest salary/other due; karigar order settlements remain linked to their work fee. Every receipt shows its date, method and voucher number, with the paid and pending amount. Statement date filters calculate opening and closing balances; Cr is payable and Dr is an advance. CSV export and Print are available. Payments continue to feed Payment Out automatically. Only the owner can configure salaries and post/pay vouchers; employees can view their own ledger.
+
 ## Run locally
 
 ```powershell

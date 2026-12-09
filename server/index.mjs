@@ -1,3 +1,4 @@
+import {salarySettings,payrollPreview,postSalary} from './payroll.mjs';
 import {isOrderClosed} from '../shared/outfit-progress.mjs';
 import {cashbookRows,staffLedgerRows} from '../shared/staff-ledger.mjs';
 import {addStaffLedgerEntry} from './staff-ledger.mjs';
@@ -35,6 +36,7 @@ const clean = e => {
   } = e;
   return rest;
 };
+const employeeView=(employee,user)=>{const account=clean(employee);if(user.role==='Owner'||user.id===employee.id)return account;const {monthlySalary,salaryBasis,salaryEffectiveFrom,salaryRevision,salaryHistory,...publicAccount}=account;return publicAccount};
 const canSeeOrder = (u,o) => (u.role==='Owner'||o.store===u.store) &&
   (u.role!=='Sales Staff'||o.createdBy===u.id) &&
   (!['Tailor','Karigar'].includes(u.role)||hasAssignedWork(u,o));
@@ -72,7 +74,7 @@ const view = u => ({
   activity: ['Owner','Cashier'].includes(u.role)?db.activity.filter(a => u.role === 'Owner' || a.store === u.store):[],
   offers: ['Owner','Cashier'].includes(u.role)?db.offers.filter(o => u.role === 'Owner' || o.store === u.store):[],
   attendance: ['Owner','Cashier'].includes(u.role) ? (db.attendance||[]).filter(record=>u.role==='Owner'||record.store===u.store) : [],
-  employees: db.employees.filter(e => !e.deletedAt && e.role!=='Developer' && (u.role === 'Owner' || e.store === u.store) && (!['Sales Staff','Tailor','Karigar'].includes(u.role)||e.id===u.id||(u.role==='Tailor'&&e.role==='Karigar'))).map(clean),
+  employees: db.employees.filter(e => !e.deletedAt && e.role!=='Developer' && (u.role === 'Owner' || e.store === u.store) && (!['Sales Staff','Tailor','Karigar'].includes(u.role)||e.id===u.id||(u.role==='Tailor'&&e.role==='Karigar'))).map(e=>employeeView(e,u)),
   stores: db.stores.filter(s => u.role === 'Owner' || s.id === u.store).map(s=>['Owner','Cashier'].includes(u.role)?s:Object.fromEntries(['id','name','address','phone','gstin','state','stateCode','gstTreatment','gstRate','sac'].filter(key=>s[key]!==undefined).map(key=>[key,s[key]]))),
   orders: db.orders.filter(o=>canSeeOrder(u,o)).map(o=>visibleOrder(u,o))
 });
@@ -320,6 +322,11 @@ const server = http.createServer(async (req, res) => {
       return send(200,{id:message.id,state:message.state});
     }
     if (url.pathname === '/api/me') return send(200, clean(user));
+    if(url.pathname==='/api/payroll'){
+      if(req.method==='GET')return send(200,payrollPreview(db,url.searchParams.get('employee'),url.searchParams.get('period'),user));
+      if(req.method!=='POST')fail('Method not allowed',405);
+      const result=postSalary(db,body,user);if(!result.duplicate)await broadcast();return send(200,{ok:true,...result});
+    }
     if (url.pathname === '/api/data') return send(200, view(user));
     if (url.pathname === '/api/logout') {
       for (const [key, e] of sessions) if (e.id === user.id) sessions.delete(key);
@@ -337,7 +344,7 @@ const server = http.createServer(async (req, res) => {
       const parsed=new Date(date+'T00:00:00Z');
       if (!/^\d{4}-\d{2}-\d{2}$/.test(date)||!Number.isFinite(parsed.getTime())||parsed.toISOString().slice(0,10)!==date||date>today) fail('Choose a valid attendance date');
       if (!entries||typeof entries!=='object'||Array.isArray(entries)) fail('Enter employee attendance');
-      const allowed=['','Present','Half day','Absent','Paid leave','Unpaid leave'];
+      const allowed=['','Present','Half day','Absent','Paid leave','Unpaid leave','Weekly off','Holiday'];
       for (const [employee,status] of Object.entries(entries)) {
         if (!db.employees.some(item=>item.id===employee&&item.store===store&&item.role!=='Owner')||!allowed.includes(status)) fail('Invalid employee or attendance status');
       }
@@ -660,7 +667,8 @@ original.history.push({
       if(employee.role!=='Owner'&&(!['Cashier','Sales Staff','Tailor','Karigar'].includes(role)||!db.stores.some(s=>s.id===store)))fail('Choose a valid role and store');
       const accessChanged=employee.role!==role||employee.store!==store;
       if(accessChanged&&db.orders.some(o=>(o.tailor===employee.id||o.responsibleTailor===employee.id||Object.values(o.outfitAssignments||{}).some(task=>task.employee===employee.id||task.responsibleTailor===employee.id))&&o.status!=='Delivered'))fail('Reassign this user’s open orders before changing their role or store',409);
-      Object.assign(employee,{name,phone,role,store});
+      const salary=salarySettings({...employee,role},body,db,user);
+      Object.assign(employee,{name,phone,role,store},salary);
       if(accessChanged)revokeAccountSessions(employee.id);
       broadcast();return send(200,clean(employee));
     }
@@ -708,6 +716,7 @@ original.history.push({
         phone:body.phone?registeredPhoneNumber(body.phone):'',
         pinHash: hashPin(body.pin)
       };
+      Object.assign(employee,salarySettings(employee,body,db,user));
       employee.username||=employee.id;
       db.employees.push(employee);
       broadcast();
