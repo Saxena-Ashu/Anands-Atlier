@@ -518,6 +518,22 @@ await t.test('Attendance salary setup, calculation, posting and dated part-payme
  const ledger=(await request('data',null,workerCookie)).data.staffLedger;assert.equal(ledger.filter(r=>r.type==='due').length,1);assert.equal(ledger.filter(r=>r.type==='payment').length,1);assert.equal(ledger.find(r=>r.type==='payment').date,'2026-02-01');
  const oldEdit={id:person.id,name:person.name,role:person.role,store:person.store,monthlySalary:32000,salaryEffectiveFrom:'2026-01-01'};assert.equal((await request('employees/edit',oldEdit,owner)).status,409);assert.equal((await request('employees/edit',{...oldEdit,salaryEffectiveFrom:'2026-02-01'},owner)).status,200);assert.equal((await request(path,null,owner)).data.posted.calculation.amount,29500);
 });
+await t.test('Employee profile details are admin-managed while mandatory temporary password setup remains available',async()=>{
+ const created=await request('employees',{username:'managed-user',name:'Managed user',role:'Sales Staff',store:'s1',phone:'+919999999999',pin:'1234'},owner);assert.equal(created.status,200);
+ const member=(await request('data',null,owner)).data.employees.find(e=>e.username==='managed-user'),cookie=await login(member.id);
+ assert.equal((await request('account/update',{username:'self-change',currentPassword:'1234'},cookie)).status,403);
+ assert.equal((await request('profile/phone',{phone:'+919999999998',currentPassword:'1234'},cookie)).status,403);
+ assert.equal((await request('password/change',{currentPassword:'1234',newPassword:'SelfPassword123!'},cookie)).status,403);
+ assert.equal((await request('password/reset',{username:'managed-user',phone:'+919999999999'})).status,403);
+ const edit={id:member.id,name:member.name,role:member.role,store:member.store,username:'managed-renamed',phone:'+919999999998'};
+ assert.equal((await request('employees/edit',edit,manager)).status,403);
+ const duplicate=(await request('data',null,owner)).data.employees.find(e=>e.id!==member.id&&e.username?.length>=3);assert.equal((await request('employees/edit',{...edit,username:duplicate.username},owner)).status,409);
+ const unchanged=(await request('data',null,owner)).data.employees.find(e=>e.id===member.id);assert.equal(unchanged.username,'managed-user');assert.equal(unchanged.phone,'919999999999');
+ assert.equal((await request('employees/edit',edit,owner)).status,200);
+ assert.equal((await request('data',null,cookie)).status,401);
+ assert.equal((await request('login',{username:'managed-user',pin:'1234'})).status,401);
+ const updated=await request('login',{username:'MANAGED-RENAMED',pin:'1234'});assert.equal(updated.status,200);assert.equal(updated.data.phone,'919999999998');
+});
 await t.test('Disk data contains persisted order with hashed PINs',async()=>{const saved=JSON.parse(fs.readFileSync(path.join(directory,'atelier.json'),'utf8'));assert.equal(saved.orders.find(o=>o.id===order.id).status,'In stitching');assert.ok(saved.employees.every(e=>e.pinHash&&!e.pin))})
 }finally{processHandle.kill();await new Promise(r=>processHandle.once('exit',r));if(path.dirname(directory)===os.tmpdir()&&path.basename(directory).startsWith('atelier-test-'))fs.rmSync(directory,{recursive:true,force:true})}})
 

@@ -184,6 +184,7 @@ const server = http.createServer(async (req, res) => {
     if(url.pathname==='/api/password/reset'&&req.method==='POST'){
       const resetAccount=body.username?db.employees.find(e=>e.username?.toLowerCase()===String(body.username).trim().toLowerCase()&&!e.deletedAt):null;
       body.id=resetAccount?.id||'unknown';
+      if(resetAccount&&!['Owner','Developer'].includes(resetAccount.role))fail('Employee passwords are managed by the admin. Ask your admin for a temporary password.',403);
       if(typeof body.username!=='string'||!body.username.trim()||typeof body.phone!=='string'||!registeredPhoneNumber(body.phone))fail('Select your account and enter the registered WhatsApp number');
       return send(200,await resetPassword({id:body.id,phone:body.phone,ip:req.socket.remoteAddress}));
     }
@@ -242,6 +243,7 @@ const server = http.createServer(async (req, res) => {
     if(user.role==='Developer'&&!['/api/me','/api/logout','/api/password/change','/api/account/update'].includes(url.pathname))fail('Developer account is isolated from staff routes',403);
     if(financeRoutes({req,url,body,user,send}))return;
     if(url.pathname==='/api/account/update'&&req.method==='POST'){
+      if(!['Owner','Developer'].includes(user.role))fail('Your user ID is managed by the admin. Contact your admin to change it.',403);
       if(!verifyPin(body.currentPassword,user.pinHash))fail('Current password is incorrect');
       const username=String(body.username||'').trim();
       if(!/^[a-zA-Z0-9._-]{3,50}$/.test(username))fail('User ID must be 3–50 letters, numbers, dots, underscores or hyphens');
@@ -249,6 +251,7 @@ const server = http.createServer(async (req, res) => {
       user.username=username;revokeAccountSessions(user.id,(req.headers.cookie||'').match(/atelier=([^;]+)/)?.[1]);broadcast();return send(200,clean(user));
     }
     if(url.pathname==='/api/password/change'&&req.method==='POST'){
+      if(!['Owner','Developer'].includes(user.role)&&!user.mustChangePassword)fail('Your password is managed by the admin. Ask your admin to issue a temporary password.',403);
       if(!verifyPin(body.currentPassword,user.pinHash))fail('Current password is incorrect',400);
       if(user.passwordExpiresAt&&Date.parse(user.passwordExpiresAt)<Date.now())fail('Temporary password expired. Request another reset.',400);
       if(typeof body.newPassword!=='string'||body.newPassword.length<8||body.newPassword.length>128)fail('Use a new password of 8–128 characters');
@@ -259,6 +262,7 @@ const server = http.createServer(async (req, res) => {
     }
     if(user.mustChangePassword&&!['/api/logout','/api/me'].includes(url.pathname))fail('Change your temporary password before continuing',403);
     if(url.pathname==='/api/profile/phone'&&req.method==='POST'){
+      if(user.role!=='Owner')fail('Your recovery number is managed by the admin. Contact your admin to change it.',403);
       if(!verifyPin(body.currentPassword,user.pinHash))fail('Current password is incorrect');
       const phone=registeredPhoneNumber(body.phone);if(!phone)fail('Enter a valid WhatsApp number');
       user.phone=phone;broadcast();return send(200,clean(user));
@@ -665,11 +669,15 @@ original.history.push({
       if(!name||name.length>100||(body.phone&&!phone))fail('Enter a name and valid WhatsApp number');
       const role=employee.role==='Owner'?'Owner':body.role,store=employee.role==='Owner'?'all':body.store;
       if(employee.role!=='Owner'&&(!['Cashier','Sales Staff','Tailor','Karigar'].includes(role)||!db.stores.some(s=>s.id===store)))fail('Choose a valid role and store');
+      const username=body.username===undefined?employee.username:String(body.username).trim();
+      if(body.username!==undefined&&(!/^[a-zA-Z0-9._-]{3,50}$/.test(username)||employee.role==='Owner'))fail('Enter a valid employee user ID; owners change their own ID from their profile');
+      if(db.employees.some(e=>!e.deletedAt&&e.id!==employee.id&&e.username?.toLowerCase()===username?.toLowerCase()))fail('This user ID is already in use',409);
+      const usernameChanged=username!==employee.username;
       const accessChanged=employee.role!==role||employee.store!==store;
       if(accessChanged&&db.orders.some(o=>(o.tailor===employee.id||o.responsibleTailor===employee.id||Object.values(o.outfitAssignments||{}).some(task=>task.employee===employee.id||task.responsibleTailor===employee.id))&&o.status!=='Delivered'))fail('Reassign this user’s open orders before changing their role or store',409);
       const salary=salarySettings({...employee,role},body,db,user);
-      Object.assign(employee,{name,phone,role,store},salary);
-      if(accessChanged)revokeAccountSessions(employee.id);
+      Object.assign(employee,{name,phone,role,store,username},salary);
+      if(accessChanged||usernameChanged)revokeAccountSessions(employee.id);
       broadcast();return send(200,clean(employee));
     }
     if(url.pathname==='/api/employees/reset-password'&&req.method==='POST'){

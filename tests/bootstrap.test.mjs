@@ -27,12 +27,13 @@ test('Fresh workspace, store lifecycle, offers and offline recovery',async t=>{
    store=(await call('data')).data.stores[0];assert.equal(store.name,'QA Store Updated');assert.equal(store.upiId,'qa@bank');
   });
   let staff;
-  await t.test('Create a user and safely reject password delivery when WhatsApp is offline',async()=>{
+  await t.test('Staff self-reset is blocked and admin reset safely fails while WhatsApp is offline',async()=>{
    assert.equal((await call('employees',{name:'QA Staff',store:store.id,role:'Sales Staff',pin:'Password123!',phone:'+919999999997'})).status,200);
    staff=(await call('data')).data.employees.find(e=>e.name==='QA Staff');
-   assert.equal((await call('password/reset',{username:staff.username,phone:'+919999999996'},'')).status,200);
+   assert.equal((await call('password/reset',{username:staff.username,phone:'+919999999996'},'')).status,403);
    assert.equal((await call('password/reset',{username:'not-the-user',id:staff.id,phone:'+919999999997'},'')).status,200);
-   assert.equal((await call('password/reset',{username:staff.username,phone:'+919999999997'},'')).status,503);
+   assert.equal((await call('password/reset',{username:staff.username,phone:'+919999999997'},'')).status,403);
+   assert.equal((await call('employees/reset-password',{id:staff.id})).status,503);
    assert.equal((await call('login',{id:staff.id,pin:'Password123!'},'')).status,200);
   });
   await t.test('Offers can be saved and read through their public preview',async()=>{

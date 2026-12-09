@@ -60,7 +60,7 @@ export default function AttendancePage() {
       </form>
     </section>
     <section className="panel attendance-month">
-      <div className="section-heading"><div><h2>Monthly attendance summary</h2><p>Salary settings, calculations and payment history are maintained in the employee ledger.</p></div><button className="secondary" onClick={()=>openModule('Employee & karigar ledgers')}>Open ledgers</button></div>
+      <div className="section-heading"><div><h2>Monthly attendance summary</h2><p>Salary settings, calculations and payment history are maintained in the employee ledger.</p></div><button className="secondary" onClick={()=>openModule('Ledgers')}>Open ledgers</button></div>
       <div className="attendance-controls"><Field label="Month" type="month" value={month} onChange={event=>setMonth(event.target.value)}/></div>
       <div className="table-wrap"><table><thead><tr><th>Employee</th>{statuses.map(status=><th key={status}>{status}</th>)}<th>Paid day units</th></tr></thead><tbody>{employees.map(employee=>{const entries=monthly.filter(r=>r.employee===employee.id),counts=statuses.map(status=>entries.filter(r=>r.status===status).length),paid=entries.reduce((n,r)=>n+(['Present','Paid leave','Weekly off','Holiday'].includes(r.status)?1:r.status==='Half day'?.5:0),0);return <tr key={employee.id}><td>{employee.name}</td>{counts.map((count,index)=><td key={statuses[index]}>{count}</td>)}<td>{paid}</td></tr>})}</tbody></table></div>
     </section>
