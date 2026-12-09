@@ -6,6 +6,15 @@ import {addStaffLedgerEntry} from '../server/staff-ledger.mjs';
 import {staffLedgerRows,cashbookRows} from '../shared/staff-ledger.mjs';
 const owner={id:'owner',role:'Owner'},employee={id:'staff',name:'Staff',role:'Tailor',store:'s1',salaryHistory:[{id:'rate',effectiveFrom:'2026-11-01',monthlySalary:30000,basis:'attendance'}]};
 const records=(start=1,end=30,status='Present')=>Array.from({length:end-start+1},(_,index)=>({employee:'staff',store:'s1',date:'2026-11-'+String(start+index).padStart(2,'0'),status}));
+
+test('Karigars use work fees only and cannot configure, calculate or post monthly salaries',()=>{
+ const karigar={...employee,role:'Karigar'},db={employees:[karigar],attendance:records(),employeeLedger:[]};
+ assert.deepEqual(salarySettings(karigar,{},db,owner),{monthlySalary:0,salaryBasis:'work'});
+ assert.throws(()=>salarySettings(karigar,{monthlySalary:30000},db,owner),/paid per work/);
+ assert.throws(()=>payrollPreview(db,'staff','2026-11',owner),e=>e.status===409);
+ assert.throws(()=>postSalary(db,{employee:'staff',period:'2026-11',requestId:'karigar-salary-test-1234'},owner),e=>e.status===409);
+ assert.equal(db.employeeLedger.length,0);
+});
 test('Attendance salary includes paid leave, weekly off, holiday, half days and explicit zero-paid days',()=>{
  const attendance=records();['Absent','Unpaid leave','Half day','Paid leave','Weekly off','Holiday'].forEach((status,index)=>attendance[index].status=status);
  const result=salaryCalculation(employee,attendance,'2026-11','2026-12-09');assert.equal(result.daysInMonth,30);assert.equal(result.payableUnits,27.5);assert.equal(result.amount,27500);assert.equal(result.canPost,true);assert.equal(result.counts.unmarked,0);assert.equal(result.counts.weeklyOff,1);

@@ -123,3 +123,11 @@ The application uses `server/whatsapp/gateway.mjs` with the bundled internal gat
 ## Employee account management
 
 The navigation module is named Ledgers. Employee profiles display current user ID, name, role, store and recovery number as read-only details. Owners manage employee user IDs and recovery numbers in Team & access and initiate password resets. Employee self-service user-ID, recovery-number and routine password changes are blocked by the API, including self-service password-reset requests. A user issued a temporary password must still choose a new password during the required sign-in step. Owner and Developer self-management remain available.
+
+## Cashbook and staff advances
+
+Payment In includes quotation advances and subsequent customer receipts. Payment Out includes store expenses, supplier payments (including payments retained on archived supplier bills), employee payments, karigar work settlements and staff advances. The expenses API and workspace data use the same derived cashbook; linked receipts must not be entered again as manual expenses.
+
+Owners can use Ledgers → select employee or karigar → Give advance, or select the person when adding Payment Out. The payment is saved once and shown in both the person’s ledger and Payment Out, with date, amount, payment method and narration. Advances reduce the net ledger balance. Salary advances allocate to salary / other due vouchers; karigar order settlements remain separate.
+
+Karigars are paid per work / order fee, not monthly salary. Their ledger includes agreed work fees, actual payments, advances and the net payable or advance balance. Salary setup, salary calculation and salary posting are available only for other employee roles. Existing historical vouchers are retained.

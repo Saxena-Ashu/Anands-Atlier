@@ -2,8 +2,12 @@ import crypto from 'node:crypto';
 import {salaryCalculation,validPayrollDate} from '../shared/payroll.mjs';
 const fail=(message,status=400)=>{throw Object.assign(Error(message),{status})};
 export function salarySettings(employee,body,db,user){
+ if(employee.role==='Karigar'){
+  if(body.monthlySalary!==undefined&&Number(body.monthlySalary)!==0)fail('Karigars are paid per work, not by monthly salary');
+  return {monthlySalary:0,salaryBasis:'work'};
+ }
  if(body.monthlySalary===undefined)return {};
- if(['Owner','Developer'].includes(employee.role))fail('Salary setup is available for employees and karigars');
+ if(['Owner','Developer'].includes(employee.role))fail('Salary setup is available for employees');
  const amount=Number(body.monthlySalary),date=String(body.salaryEffectiveFrom||'');
  if(body.monthlySalary===''||!Number.isFinite(amount)||amount<0||amount>999999999.99||Math.abs(amount*100-Math.round(amount*100))>1e-5)fail('Enter a valid monthly salary with up to two decimal places');
  if(!validPayrollDate(date)||date<'2000-01-01'||date>'2100-12-31')fail('Choose a valid salary effective date');
@@ -18,6 +22,7 @@ export function salarySettings(employee,body,db,user){
 export function payrollPreview(db,employeeId,period,user){
  const employee=db.employees.find(e=>e.id===employeeId&&!['Owner','Developer'].includes(e.role));if(!employee)fail('Employee not found',404);
  if(user.role!=='Owner'&&employee.id!==user.id)fail('Only the owner or the employee can view this salary calculation',403);
+ if(employee.role==='Karigar')fail('Karigars are paid per work. Use Karigar order payments and Ledgers.',409);
  const calculation=salaryCalculation(employee,db.attendance||[],period),fingerprint=crypto.createHash('sha256').update(JSON.stringify(calculation)).digest('hex');
  const posted=(db.employeeLedger||[]).find(r=>r.employee===employee.id&&r.kind==='salary'&&r.period===period);
  return {calculation,fingerprint,posted,changedSincePosting:Boolean(posted)&&JSON.stringify(posted.calculation)!==JSON.stringify(calculation)};

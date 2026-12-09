@@ -7,7 +7,8 @@ export function workReceipts(payment,order){
   const paid=Number(entry.paid||0),delta=rounded(paid-before);before=paid;
   if(delta>0)rows.push({id:entry.id||entry.requestId||String(index),amount:delta,method:cashMethod(entry.method),at:entry.at||payment.updatedAt||order.created,note:entry.note||'',requestId:entry.requestId});
  }
- if(!rows.length&&payment.paid>0)rows.push({id:'opening',amount:payment.paid,method:'Unrecorded',at:payment.updatedAt||order.created,note:'Historical payment'});
+ const opening=rounded(Number(payment.paid||0)-rows.reduce((n,r)=>n+r.amount,0));
+ if(opening>0)rows.unshift({id:'opening',amount:opening,method:'Unrecorded',at:payment.history?.[0]?.at||payment.updatedAt||order.created,note:'Historical payment'});
  return rows;
 }
 export function staffLedgerRows(data){
@@ -22,10 +23,17 @@ export function staffLedgerRows(data){
 export function cashbookRows(data){
  const rows=[...(data.expenses||[])];
  for(const order of data.orders||[]){
-  const payments=order.customerPayments||[],explicit=rounded(payments.reduce((n,p)=>n+p.amount,0)),opening=rounded(order.paid-explicit);
+  const payments=order.customerPayments||[],explicit=rounded(payments.reduce((n,p)=>n+Number(p.amount||0),0)),opening=rounded(Number(order.paid||0)-explicit);
   const receipts=[...(opening>0?[{id:'opening',amount:opening,at:order.created||payments[0]?.at,method:order.initialPaymentMethod||'Unrecorded',reference:'Advance / historical receipt'}]:[]),...payments];
-  for(const p of receipts)rows.push({id:'customer:'+order.id+':'+p.id,store:order.store,date:localDate(p.at),at:p.at,title:'Customer payment · '+order.id,payee:order.customer,amount:p.amount,method:cashMethod(p.method),reference:p.reference||'',direction:'in',linked:true,orderId:order.id});
+  for(const p of receipts)rows.push({id:'customer:'+order.id+':'+p.id,store:order.store,date:localDate(p.at),at:p.at,title:'Customer payment · '+order.id,payee:order.customer,amount:Number(p.amount),method:cashMethod(p.method),reference:p.reference||'',direction:'in',linked:true,orderId:order.id});
  }
- for(const r of staffLedgerRows(data).filter(r=>r.type==='payment'))rows.push({id:'staff:'+r.id,store:r.store,date:r.date||localDate(r.at),at:r.at,title:(r.source==='work'?'Karigar payment':'Employee payment')+(r.orderId?' · '+r.orderId:''),payee:(data.employees||[]).find(e=>e.id===r.employee)?.name||r.employee,employee:r.employee,amount:r.amount,method:cashMethod(r.method),notes:r.note,reference:r.voucherNo||'',direction:'out',linked:true,orderId:r.orderId});
+ for(const r of staffLedgerRows(data).filter(r=>r.type==='payment')){
+  const employee=(data.employees||[]).find(e=>e.id===r.employee);
+  rows.push({id:'staff:'+r.id,store:r.store,date:r.date||localDate(r.at),at:r.at,title:(r.kind==='advance'?'Advance to '+(employee?.role==='Karigar'?'karigar':'employee'):r.source==='work'||employee?.role==='Karigar'?'Karigar payment':'Employee payment')+(r.orderId?' · '+r.orderId:''),payee:employee?.name||r.employee,employee:r.employee,amount:r.amount,method:cashMethod(r.method),notes:r.note,reference:r.voucherNo||'',direction:'out',linked:true,orderId:r.orderId});
+ }
+ for(const bill of data.purchases||[]){
+  const payments=bill.payments||[],opening=rounded(Number(bill.paid||0)-payments.reduce((n,p)=>n+Number(p.amount||0),0));
+  for(const p of [...(opening>0?[{id:'opening',amount:opening,date:bill.date,method:'Unrecorded',reference:'Historical supplier payment'}]:[]),...payments])rows.push({id:'supplier:'+bill.id+':'+p.id,store:bill.store,date:p.date||localDate(p.at),at:p.at,title:'Supplier payment · '+bill.billNumber,payee:bill.supplier,amount:Number(p.amount),method:cashMethod(p.method),reference:p.reference||'',direction:'out',linked:true,billId:bill.id});
+ }
  return rows;
 }

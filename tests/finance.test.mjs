@@ -31,7 +31,8 @@ await t.test('Expense amounts are validated and store boundaries apply',async()=
  assert.equal((await call('expenses',{...body,id:expense.data.id,revision:1,amount:12000},other)).status,403);
  const edited=await call('expenses',{...body,id:expense.data.id,revision:1,amount:12000},owner);assert.equal(edited.status,200);expense=edited;
  assert.equal((await call('expenses',{...body,id:expense.data.id,revision:1,amount:100},cashier)).status,409);
- assert.equal((await call('expenses',null,other)).data.length,0);
+ assert.ok((await call('expenses',null,other)).data.every(r=>r.store==='s2'));
+ assert.ok(!(await call('expenses',null,other)).data.some(r=>r.id===expense.data.id));
 });
 await t.test('Supplier bills calculate item prices on the server and detect duplicates',async()=>{
  const body={store:'s1',date:today,supplier:'Cloth supplier',billNumber:'SUP-001',phone:'+918439364075',due:today,items:[{description:'Linen',quantity:3.75,unit:'Metres',rate:400},{description:'Buttons',quantity:12,unit:'Pieces',rate:5}],total:1,paid:99999};
@@ -46,6 +47,8 @@ await t.test('Payments are incremental, idempotent and cannot overpay or cross s
  const payment={id:bill.data.id,amount:500,date:today,method:'UPI',reference:'UPI-001',requestId:'qa-first-payment-001'};
  assert.equal((await call('purchases/payment',payment,other)).status,403);assert.equal((await call('purchases/payment',payment,sales)).status,403);
  let paid=await call('purchases/payment',payment,cashier);assert.equal(paid.status,200);assert.equal(paid.data.paid,500);
+ const cashbook=(await call('expenses',null,cashier)).data;assert.equal(cashbook.find(r=>r.billId===bill.data.id).amount,500);assert.ok(cashbook.every(r=>r.store==='s1'));
+ assert.deepEqual(cashbook,(await call('data',null,cashier)).data.expenses);
  const duplicate=await call('purchases/payment',payment,cashier);assert.equal(duplicate.status,200);assert.equal(duplicate.data.paid,500);assert.equal(duplicate.data.payments.length,1);
  assert.equal((await call('purchases/payment',{...payment,requestId:'qa-overpay-payment-002',amount:1061},owner)).status,400);
  assert.equal((await call('purchases/delete',{id:bill.data.id,revision:0},owner)).status,409);

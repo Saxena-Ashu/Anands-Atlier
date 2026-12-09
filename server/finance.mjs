@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import {cashbookRows} from '../shared/staff-ledger.mjs';
 import {registeredPhoneNumber} from '../shared/phone.mjs';
 const categories=['Rent','Utilities','Transport','Maintenance','Staff costs','Other'];
 const methods=['CC','Current Account','Online','Cash','UPI','Bank transfer','Card','Other'];
@@ -48,7 +49,7 @@ export function createFinanceRoutes({db,broadcast}){
    broadcast();send(200,supplier);return true;
   }
   const purchase=url.pathname.startsWith('/api/purchases'),key=purchase?'purchases':'expenses';db[key]??=[];
-  if(req.method==='GET'&&['/api/expenses','/api/purchases'].includes(url.pathname)){send(200,db[key].filter(r=>!r.deletedAt&&(user.role==='Owner'||r.store===user.store)));return true}
+  if(req.method==='GET'&&['/api/expenses','/api/purchases'].includes(url.pathname)){send(200,(purchase?db.purchases:cashbookRows(db)).filter(r=>!r.deletedAt&&(user.role==='Owner'||r.store===user.store)));return true}
   if(req.method!=='POST')fail('Method not allowed',405);
   const existing=body.id?db[key].find(r=>r.id===body.id&&!r.deletedAt):null;
   if(body.id&&!existing)fail('Record not found',404);
