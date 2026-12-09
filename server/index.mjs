@@ -1,3 +1,7 @@
+import {isOrderClosed} from '../shared/outfit-progress.mjs';
+import {cashbookRows,staffLedgerRows} from '../shared/staff-ledger.mjs';
+import {addStaffLedgerEntry} from './staff-ledger.mjs';
+import {settleKarigarBatch} from './karigar-settlement.mjs';
 import {offerRecipients} from './offer-audience.mjs';
 import {allowedRequestOrigin} from './request-origin.mjs';
 import {receiveCustomerPayment} from './customer-payments.mjs';
@@ -54,13 +58,14 @@ const visibleOrder = (u,o) => {
     }
 
     delete work.uploadToken;
-    return {...work,...(u.role==='Tailor'?{karigarWorkFee:(karigarPayments||[]).find(p=>p.employee===o.tailor)?.amount??null}:{karigarPayments:(karigarPayments||[]).filter(p=>p.employee===u.id)})};
+    return {...work,lifecycleStatus:isOrderClosed(o)?'Closed':work.status,...(u.role==='Tailor'?{karigarWorkFee:(karigarPayments||[]).find(p=>p.employee===o.tailor)?.amount??null}:{karigarPayments:(karigarPayments||[]).filter(p=>p.employee===u.id)})};
   }
-  return {...record,...(!['Owner','Cashier'].includes(u.role)?{uploadToken:undefined}:{}),...(['Owner','Cashier'].includes(u.role)?{customerPayments:(customerPayments||[]).map(({fingerprint,...payment})=>payment)}:{}),...(['Owner','Cashier'].includes(u.role)?{karigarWorkFee:(karigarPayments||[]).find(p=>p.employee===o.tailor)?.amount??null}:{}),...(u.role==='Owner'?{karigarPayments:karigarPayments||[],...(wholeOrderWorkFeeArchive?{wholeOrderWorkFeeArchive}:{}),...(invoiceRevisions?{invoiceRevisions}:{})}:{})};
+  return {...record,lifecycleStatus:isOrderClosed(o)?'Closed':o.status,...(!['Owner','Cashier'].includes(u.role)?{uploadToken:undefined,uploadExpiresAt:undefined}:{}),...(['Owner','Cashier'].includes(u.role)?{customerPayments:(customerPayments||[]).map(({fingerprint,...payment})=>payment)}:{}),...(['Owner','Cashier'].includes(u.role)?{karigarWorkFee:(karigarPayments||[]).find(p=>p.employee===o.tailor)?.amount??null}:{}),...(u.role==='Owner'?{karigarPayments:karigarPayments||[],...(wholeOrderWorkFeeArchive?{wholeOrderWorkFeeArchive}:{}),...(invoiceRevisions?{invoiceRevisions}:{})}:{})};
 };
 const view = u => ({
+  staffLedger:staffLedgerRows(db).filter(r=>u.role==='Owner'||r.employee===u.id),
   suppliers:['Owner','Cashier'].includes(u.role)?(db.suppliers||[]).filter(r=>!r.deletedAt&&(u.role==='Owner'||r.store===u.store)):[],
-  expenses:['Owner','Cashier'].includes(u.role)?(db.expenses||[]).filter(r=>!r.deletedAt&&(u.role==='Owner'||r.store===u.store)):[],
+  expenses:['Owner','Cashier'].includes(u.role)?cashbookRows(db).filter(r=>!r.deletedAt&&(u.role==='Owner'||r.store===u.store)):[],
   purchases:['Owner','Cashier'].includes(u.role)?(db.purchases||[]).filter(r=>!r.deletedAt&&(u.role==='Owner'||r.store===u.store)):[],
   integrations:{publicAppUrl:publicAppUrl(),whatsapp:db.stores.filter(s=>u.role==='Owner'||s.id===u.store).map(s=>whatsapp.snapshot(s.id))},
   messages:['Owner','Cashier'].includes(u.role)?(db.messages||[]).filter(m=>u.role==='Owner'||m.store===u.store).map(({id,store,orderId,offerId,event,state,created,acceptedAt,error})=>({id,store,orderId,offerId,event,state,created,acceptedAt,error})):[],
@@ -73,9 +78,17 @@ const view = u => ({
 });
 function broadcast() {
   const persisted=save();
-  void persisted.then(()=>{for(const client of streams)if(!client.res.destroyed)client.res.write(`data: ${JSON.stringify(view(client.user))}\n\n`)}).catch(()=>{for(const client of streams)client.res.end();streams.clear()});
+  void persisted.then(()=>{
+    for(const client of streams){
+      const account=db.employees.find(e=>e.id===client.user.id&&!e.deletedAt);
+      if(!account){client.res.end();streams.delete(client);continue}
+      if(!client.res.destroyed)client.res.write(`data: ${JSON.stringify(view(account))}\n\n`);
+    }
+    void flushNotifications().catch(()=>{});
+  }).catch(()=>{for(const client of streams)client.res.end();streams.clear()});
   return persisted;
 }
+
 function fail(msg, status = 400) {
   throw Object.assign(new Error(msg), {
     status
@@ -121,7 +134,8 @@ const server = http.createServer(async (req, res) => {
       });
       res.writeHead(200, {
         'Content-Type': 'text/event-stream',
-        'Cache-Control': 'no-cache',
+        'Cache-Control': 'no-cache, no-transform',
+        'X-Accel-Buffering':'no',
         Connection: 'keep-alive'
       });
       res.write(`data: ${JSON.stringify(view(user))}\n\n`);
@@ -130,7 +144,7 @@ const server = http.createServer(async (req, res) => {
         user
       };
       streams.add(c);
-      req.on('close', () => streams.delete(c));
+      res.on('close', () => streams.delete(c));
       return;
     }
     if (!url.pathname.startsWith('/api/')) {
@@ -155,7 +169,7 @@ const server = http.createServer(async (req, res) => {
       let raw = '';
       for await (const c of req) {
         raw += c;
-        if (raw.length > 7000000) fail('File is too large', 413);
+        if (raw.length > (url.pathname==='/api/reference'?29000000:7000000)) fail('File is too large', 413);
       }
       body = JSON.parse(raw || '{}');
     }
@@ -192,7 +206,7 @@ const server = http.createServer(async (req, res) => {
       return send(200, {
         garment: o.garment,
         outfits: customerOutfits(o),
-        status: customerStatus(o.status),
+        status: customerStatus(o.status),lifecycleStatus:isOrderClosed(o)?'Closed':customerStatus(o.status),
         due: o.due,
         history: customerHistory(o.history),
         store: db.stores.find(s => s.id === o.store)?.name
@@ -201,13 +215,14 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === '/api/reference') {
       const o = db.orders.find(o => o.uploadToken === (body.token || url.searchParams.get('token')));
       if (!o) fail('This link is invalid.', 404);
-      if (o.status === 'Delivered' || Date.now() - new Date(o.created).getTime() > 7 * 86400000) fail('This upload link has expired.');
+      if (o.status === 'Delivered' || Date.now() > new Date(o.uploadExpiresAt||new Date(new Date(o.created).getTime()+7*86400000).toISOString()).getTime()) fail('This upload link has expired.');
       if (req.method === 'POST') {
         const suggestion=typeof body.suggestion==='string'?body.suggestion.trim():'';
         const images=Array.isArray(body.images)?body.images:body.image?[body.image]:[];
         if(!images.length&&!suggestion)fail('Please add a reference image or a suggestion');
         if(suggestion.length>2000)fail('Keep suggestions within 2,000 characters');
         if(images.some(image=>typeof image!=='string'||!/^data:image\/(png|jpeg|webp);base64,/.test(image)||image.length>5600000))fail('Choose JPG, PNG or WebP images under 4 MB');
+        if([...o.references,...images].reduce((n,image)=>n+image.length,0)>5600000)fail('Use smaller images: reference images can total up to 4 MB combined.');
         if(o.references.length+images.length>5)fail('Maximum 5 reference images per quotation');
         const submittedAt=new Date().toISOString();
         o.references.push(...images);
@@ -216,7 +231,7 @@ const server = http.createServer(async (req, res) => {
         db.activity.unshift({store:o.store,text:o.customer+' · reference designs / suggestions submitted',at:submittedAt});
         broadcast();
       }
-      return send(200, {garment:o.garment,count:o.references.length,store:db.stores.find(s=>s.id===o.store)?.name,expiresAt:new Date(new Date(o.created).getTime()+7*86400000).toISOString()});
+      return send(200, {garment:o.garment,count:o.references.length,remainingImageCharacters:Math.max(0,5600000-o.references.reduce((n,image)=>n+image.length,0)),store:db.stores.find(s=>s.id===o.store)?.name,expiresAt:(o.uploadExpiresAt||new Date(new Date(o.created).getTime()+7*86400000).toISOString())});
     }
     if (!user && url.pathname === '/api/me') return send(200, null);
     if (!user) return send(401, { error: 'Please sign in' });
@@ -262,6 +277,15 @@ const server = http.createServer(async (req, res) => {
       if(body.action==='share'){if(user.role!=='Owner')fail('Owner access required to share connections across stores',403);return send(200,await whatsapp.link(id,body.sourceStore));}
       if(body.action==='disconnect')return send(200,await whatsapp.stop(id,{forget:true}));
       fail('Choose a WhatsApp connection action');
+    }
+    if(url.pathname==='/api/reference/resend'){
+      if(req.method!=='POST')fail('Method not allowed',405);
+      const order=db.orders.find(o=>o.id===body.id);if(!order)fail('Order not found',404);
+      if(!['Owner','Cashier'].includes(user.role)||(user.role!=='Owner'&&order.store!==user.store))fail('Access denied',403);
+      if(order.status==='Delivered')fail('Delivered orders cannot receive new designs',409);
+      if(!whatsappNumber(order.phone))fail('Add a valid customer WhatsApp number');
+      order.uploadToken=crypto.randomBytes(20).toString('hex');order.uploadExpiresAt=new Date(Date.now()+7*86400000).toISOString();
+      queueNotification(order,'Design references requested');await broadcast();return send(200,{ok:true,queued:true});
     }
     if(url.pathname==='/api/whatsapp/send'&&req.method==='POST'){
       let message;
@@ -328,6 +352,7 @@ const server = http.createServer(async (req, res) => {
       broadcast();
       return send(200,{ok:true});
     }
+    if(body.initialPaymentMethod&&!['Cash','CC','Current Account','Unrecorded'].includes(body.initialPaymentMethod))fail('Choose an advance payment method');
     if (url.pathname === '/api/orders') {
       if (!['Owner', 'Cashier', 'Sales Staff'].includes(user.role)) fail('Access denied', 403);
       const customerPhone=registeredPhoneNumber(body.phone);
@@ -403,7 +428,7 @@ queueNotification(order,'Design references requested');
         }
         const pricing=order.invoice?calculateBill(quoteDetails.amount,order.invoice.discount?.type??'none',order.invoice.discount?.value??0):{amount:quoteDetails.amount};
         if(!Number.isFinite(paid)||paid<0||paid>pricing.amount)fail('Updated bill cannot be below payments already received');
-        const draft={...structuredClone(order),measurementsUpdatedAt:new Date().toISOString(),customer,phone,customerAddress,...quoteDetails,quotationApproval:null,fabric:body.fabric===undefined?(order.fabric||''):String(body.fabric).trim(),notes:String(body.notes||''),...validateMeasurements(body.measurements,body.measurementUnit||order.measurementUnit||'in'),...pricing,paid,quotationAmount:quoteDetails.amount};
+        const draft={...structuredClone(order),...(!order.invoice&&body.initialPaymentMethod?{initialPaymentMethod:body.initialPaymentMethod}:{}),measurementsUpdatedAt:new Date().toISOString(),customer,phone,customerAddress,...quoteDetails,quotationApproval:null,fabric:body.fabric===undefined?(order.fabric||''):String(body.fabric).trim(),notes:String(body.notes||''),...validateMeasurements(body.measurements,body.measurementUnit||order.measurementUnit||'in'),...pricing,paid,quotationAmount:quoteDetails.amount};
         if(order.invoice){
           reviseBill(order,draft);
           draft.history.push({status:'Quotation and bill revised by owner',at:new Date().toISOString()});
@@ -450,13 +475,21 @@ queueNotification(order,'Design references requested');
       }
       return send(200,visibleOrder(user,original));
     }
+    if(url.pathname==='/api/employee-ledger'){
+      if(req.method!=='POST')fail('Method not allowed',405);
+      const result=addStaffLedgerEntry(db,body,user);if(!result.duplicate)await broadcast();return send(200,{ok:true,id:result.entry.id});
+    }
+    if(url.pathname==='/api/karigar-payment/bulk'){
+      if(req.method!=='POST')fail('Method not allowed',405);
+      const result=settleKarigarBatch(db,body,user);if(!result.duplicate)await broadcast();return send(200,{ok:true,...result});
+    }
     if(url.pathname==='/api/karigar-payment'){
       if(user.role!=='Owner')fail('Only the owner can record karigar payments',403);
       const order=db.orders.find(o=>o.id===body.id);
       if(!order)fail('Order not found',404);
       const itemPayment=body.itemId?(order.karigarPayments||[]).find(p=>p.itemId===body.itemId&&p.employee===(body.employee||assignmentFor(order,body.itemId).employee)):null;
       if(body.itemId&&!itemPayment)fail('Outfit payment record not found',404);
-      const worker=db.employees.find(e=>e.id===(itemPayment?.employee||order.tailor)&&!e.deletedAt&&e.role==='Karigar');
+      const worker=db.employees.find(e=>e.id===(itemPayment?.employee||body.employee||order.tailor)&&!e.deletedAt&&e.role==='Karigar');
       if(!worker)fail('Assign a karigar to this order first',409);
       const previous=itemPayment||(order.karigarPayments||[]).find(p=>p.employee===worker.id&&!p.itemId);
       if(body.paymentDelta!==undefined){
@@ -469,13 +502,15 @@ queueNotification(order,'Design references requested');
         body.note??=previous.note;body.amount=previous.amount;body.paid=Math.round(((previous.paid||0)+delta)*100)/100;
       }
       const amount=Number(body.amount),paid=Number(body.paid);
+      if(paid<Number(previous?.paid||0))fail('Recorded payments cannot be reduced. Contact the owner to review the ledger.',409);
+      if(body.method&&!['Cash','CC','Current Account'].includes(body.method))fail('Choose Cash, CC or Current Account');
       if(!Number.isFinite(amount)||!Number.isFinite(paid)||amount<0||paid<0||paid>amount)fail('Enter a valid work fee and payment received');
       order.karigarPayments??=[];
       let payment=itemPayment||order.karigarPayments.find(p=>p.employee===worker.id&&!p.itemId);
       if(body.itemId&&amount!==payment.amount)fail('Change the outfit work fee in its assignment controls');
       if(!payment){payment={employee:worker.id,history:[]};order.karigarPayments.push(payment)}
       Object.assign(payment,{amount,paid,note:String(body.note||'').trim().slice(0,500),updatedAt:new Date().toISOString(),updatedBy:user.id});
-      payment.history??=[];payment.history.push({requestId:body.requestId,delta:body.paymentDelta===undefined?undefined:Number(body.paymentDelta),amount,paid,note:payment.note,at:payment.updatedAt,by:user.id});
+      payment.history??=[];payment.history.push({id:crypto.randomUUID(),method:body.method||'Cash',requestId:body.requestId,delta:body.paymentDelta===undefined?undefined:Number(body.paymentDelta),amount,paid,note:payment.note,at:payment.updatedAt,by:user.id});
       broadcast();return send(200,{ok:true});
     }
     if (url.pathname === '/api/order') {
@@ -483,6 +518,7 @@ queueNotification(order,'Design references requested');
 const o=original?structuredClone(original):null;
       if (!o) fail('Order not found', 404);
       if (user.role !== 'Owner' && o.store !== user.store) fail('Access denied', 403);
+      if(user.role==='Karigar')fail('Karigars cannot change work status or assignments',403);
       const wasPending=!o.invoice;
       if(body.action!==undefined&&!['approveQuotation','generateBill','assignTask','outfitProgress','assignOutfit','splitWorkFee','saveOutfitWork'].includes(body.action))fail('Invalid order action');
       if(body.action==='approveQuotation'){
@@ -567,6 +603,10 @@ if (['Tailor','Karigar'].includes(user.role)) {
           if (!Number.isFinite(Number(body.paid)) || Number(body.paid) < 0 || Number(body.paid) > o.amount) fail('Invalid payment');
           o.paid = Number(body.paid);
         }
+      }
+      if(body.action==='generateBill'&&o.paid>original.paid){
+        if(body.paymentMethod&&!['Cash','CC','Current Account'].includes(body.paymentMethod))fail('Choose a payment method');
+        o.customerPayments??=[];o.customerPayments.push({id:crypto.randomUUID(),amount:Math.round((o.paid-original.paid)*100)/100,paidBefore:original.paid,paidAfter:o.paid,method:body.paymentMethod||'Unrecorded',mode:o.paid>=o.amount?'full':'partial',at:new Date().toISOString(),by:user.id,reference:'Received with bill generation'});
       }
       const assignedWorker=db.employees.find(e=>e.id===o.tailor&&!e.deletedAt);
       if(body.karigarFee!==undefined||body.tailor!==undefined){

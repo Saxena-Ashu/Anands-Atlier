@@ -15,6 +15,8 @@ test('User-ID authentication, developer isolation, master admins and protected b
   assert.equal((await call('login',{username:'Admin',password:'admin123'})).status,401);
   assert.equal((await call('master-admins',{name:'Admin',username:'Admin',password:'admin123',phone:'+919999999998'},dev.cookie)).status,200);
   const admin=await call('login',{username:'Admin',password:'admin123'});
+  assert.equal((await call('login',{username:'  aDmIn  ',password:'admin123'})).status,200);
+  assert.equal((await call('login',{username:'admin',password:'ADMIN123'})).status,401);
   assert.equal(admin.status,200);assert.equal(dev.status,200);assert.equal(dev.data.role,'Developer');
   assert.equal((await call('developer/stats',null,admin.cookie)).status,403);assert.equal((await call('developer/stats')).status,401);
   const data=(await call('data',null,admin.cookie)).data;assert.equal(data.employees.length,1);assert.ok(!JSON.stringify(data).includes('Developer'));

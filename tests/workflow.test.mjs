@@ -85,7 +85,7 @@ await t.test('New team roles enforce sales billing and karigar production bounda
   const karigar=await login(artisan.id);
   assert.equal((await request('orders',{customer:'Blocked'},karigar)).status,403);
   assert.equal((await request('order',{id:order.id,tailor:artisan.id,karigarFee:700,status:'In stitching'},manager)).status,200);
-  assert.equal((await request('order',{id:order.id,status:'Ready for trial'},karigar)).status,200);
+  assert.equal((await request('order',{id:order.id,status:'Ready for trial'},karigar)).status,403);
   assert.equal((await request('order',{id:order.id,status:'Delivered'},karigar)).status,403);
   assert.equal((await request('order',{id:order.id,status:'In stitching'},employee)).status,403);
   await request('order',{id:order.id,status:'In stitching'},manager);
@@ -331,7 +331,7 @@ await t.test('Outfits can be assigned to different people with isolated work, fe
  assert.equal((await request('order',{...delegate,itemId:'kurta__piece2',fee:300},owner)).status,200);
  const artisanCookie=await login(artisan.id);mine=(await request('data',null,artisanCookie)).data.orders.find(o=>o.id===id);assert.equal(mine.outfitItems.length,2);assert.equal(mine.karigarPayments.length,2);assert.deepEqual(mine.karigarPayments.map(p=>p.amount).sort(),[200,300]);
  assert.equal((await request('order',{id,action:'outfitProgress',itemId:'kurta__piece1',status:'In stitching'},artisanCookie)).status,403);
- assert.equal((await request('order',{id,action:'outfitProgress',itemId:'shirt',status:'In stitching'},artisanCookie)).status,200);
+ assert.equal((await request('order',{id,action:'outfitProgress',itemId:'shirt',status:'In stitching'},artisanCookie)).status,403);
  const pay={id,itemId:'shirt',employee:artisan.id,amount:200,paid:100};assert.equal((await request('karigar-payment',pay,manager)).status,403);assert.equal((await request('karigar-payment',pay,owner)).status,200);
  const saved=(await request('data',null,owner)).data.orders.find(o=>o.id===id);assert.equal(saved.karigarPayments.find(p=>p.itemId==='shirt').paid,100);assert.equal(saved.karigarPayments.find(p=>p.itemId==='kurta__piece2').paid,0);assert.equal(saved.invoice.total,3000);
  assert.equal((await request('order',{...delegate,fee:50},tailor)).status,400);
@@ -468,6 +468,41 @@ await t.test('Offer deletion checks store access, removes the public offer and c
  assert.equal((await request('whatsapp/retry',{id:messages[0].id},owner)).status,409);
  assert.equal((await request('offers/delete',{id:offer.id},owner)).status,404);
  assert.equal((await request('offers/delete',{id:global.data.id},owner)).status,200);
+});
+await t.test('Design upload links can be resent and accept several images together',async()=>{
+ const created=await request('orders',{customer:'Multi reference',phone:'+919999999999',garment:'Coat',store:'s1',due:'2027-01-20',amount:1000,paid:0},owner);assert.equal(created.status,200);
+ const quote=created.data;assert.equal((await request('reference/resend',{id:quote.id},employee)).status,403);assert.equal((await request('reference/resend',{id:quote.id},otherManager)).status,403);
+ assert.equal((await request('reference/resend',{id:quote.id},owner)).status,200);
+ const updated=(await request('data',null,owner)).data.orders.find(o=>o.id===quote.id);assert.notEqual(updated.uploadToken,quote.uploadToken);assert.ok(Date.parse(updated.uploadExpiresAt)>Date.now());
+ assert.equal((await request('reference?token='+quote.uploadToken)).status,404);
+ const images=['data:image/png;base64,aGVsbG8=','data:image/jpeg;base64,aGVsbG8='];const uploaded=await request('reference',{token:updated.uploadToken,images,suggestion:'Both references'});assert.equal(uploaded.status,200);assert.equal(uploaded.data.count,2);
+});
+await t.test('Customer receipts and bulk work settlements feed cashbook and private staff ledgers',async()=>{
+ const created=await request('orders',{customer:'Integrated payments',phone:'+919999999999',store:'s1',due:'2027-01-20',paid:100,outfitItems:[{id:'coat',description:'Coat',quantity:1,rate:600,measurementCategory:'shirts',measurements:{Shoulders:18,'Half Front':20},measurementUnit:'in'},{id:'pants',description:'Pants',quantity:1,rate:400,measurementCategory:'pants',measurements:{Thai:22,'Half U':14},measurementUnit:'in'}]},owner);assert.equal(created.status,200);const id=created.data.id;
+ assert.equal(created.data.outfitItems[0].measurementCategory,'shirts');assert.equal(created.data.outfitItems[1].measurementUnit,'in');
+ await request('order',{id,action:'approveQuotation'},owner);const billed=await request('order',{id,action:'generateBill',baseAmount:1000,paid:100},owner);assert.equal(billed.status,200);
+ const pay={id,mode:'partial',amount:200,method:'Current Account',requestId:'cashbook-customer-12345',expectedPaid:100,invoiceRevision:billed.data.invoice.revision||0};
+ const part=await request('customer-payment',pay,manager);assert.equal(part.status,200);assert.equal((await request('customer-payment',pay,manager)).status,200);
+ const full=await request('customer-payment',{...pay,mode:'full',method:'CC',requestId:'cashbook-fullpaid-12345',expectedPaid:300,invoiceRevision:part.data.invoice.revision||0},manager);assert.equal(full.status,200);assert.equal(full.data.paid,1000);
+ const ownerData=(await request('data',null,owner)).data;const incoming=ownerData.expenses.filter(r=>r.orderId===id&&r.direction==='in');assert.equal(incoming.reduce((n,r)=>n+r.amount,0),1000);assert.equal(new Set(incoming.map(r=>r.id)).size,incoming.length);
+ const events=JSON.parse(fs.readFileSync(path.join(directory,'atelier.json'),'utf8')).messages.filter(m=>m.orderId===id);assert.ok(events.some(m=>m.event==='Bill finalised'));assert.ok(events.filter(m=>m.event==='Invoice updated').length>=2);
+ const worker=ownerData.employees.find(e=>e.role==='Karigar'&&e.store==='s1');
+ for(const [itemId,fee] of [['coat',150],['pants',250]])assert.equal((await request('order',{id,action:'assignOutfit',itemId,employee:worker.id,fee},owner)).status,200);
+ const artisan=await login(worker.id);assert.equal((await request('order',{id,action:'saveOutfitWork',rows:[{itemId:'coat',employee:worker.id,status:'Ready for delivery'}]},artisan)).status,403);
+ const bulk={requestId:'integrated-bulk-test-123',method:'Cash',rows:[{id,employee:worker.id,itemId:'coat',expectedAmount:150,expectedPaid:0},{id,employee:worker.id,itemId:'pants',expectedAmount:250,expectedPaid:0}]};
+ assert.equal((await request('karigar-payment/bulk',bulk,manager)).status,403);assert.equal((await request('karigar-payment/bulk',bulk,owner)).status,200);assert.equal((await request('karigar-payment/bulk',bulk,owner)).status,200);
+ const after=(await request('data',null,owner)).data;assert.equal(after.expenses.filter(r=>r.orderId===id&&r.direction==='out').reduce((n,r)=>n+r.amount,0),400);
+ const mine=(await request('data',null,artisan)).data;assert.ok(mine.staffLedger.length);assert.ok(mine.staffLedger.every(r=>r.employee===worker.id));assert.equal(mine.expenses.length,0);
+ const date=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata'}).format(new Date()),wages={employee:'e7',type:'due',date,amount:500,note:'Test wages',requestId:'wages-due-test-123456'};
+ assert.equal((await request('employee-ledger',wages,manager)).status,403);assert.equal((await request('employee-ledger',wages,owner)).status,200);
+ const wagePayment={...wages,type:'payment',amount:200,method:'Cash',requestId:'wages-paid-test-123456'};assert.equal((await request('employee-ledger',wagePayment,owner)).status,200);assert.equal((await request('employee-ledger',wagePayment,owner)).status,200);
+ const own=(await request('data',null,employee)).data;assert.ok(own.staffLedger.every(r=>r.employee==='e7'));assert.equal(own.staffLedger.filter(r=>r.type==='payment').reduce((n,r)=>n+r.amount,0),200);
+ const delivered=await request('order',{id,status:'Delivered'},owner);assert.equal(delivered.status,200);assert.equal(delivered.data.lifecycleStatus,'Closed');assert.equal(delivered.data.status,'Delivered');
+});
+await t.test('Extra payment received during bill generation keeps the original advance method separate',async()=>{
+ const created=await request('orders',{customer:'Bill receipt methods',phone:'+919999999999',garment:'Shirt',store:'s1',due:'2027-01-20',amount:1000,paid:100,initialPaymentMethod:'CC'},owner);assert.equal(created.status,200);const id=created.data.id;
+ await request('order',{id,action:'approveQuotation'},owner);const result=await request('order',{id,action:'generateBill',baseAmount:1000,paid:300,paymentMethod:'Current Account'},owner);assert.equal(result.status,200);
+ const rows=(await request('data',null,owner)).data.expenses.filter(r=>r.orderId===id&&r.direction==='in');assert.equal(rows.length,2);assert.equal(rows.find(r=>r.amount===100).method,'CC');assert.equal(rows.find(r=>r.amount===200).method,'Current Account');
 });
 await t.test('Disk data contains persisted order with hashed PINs',async()=>{const saved=JSON.parse(fs.readFileSync(path.join(directory,'atelier.json'),'utf8'));assert.equal(saved.orders.find(o=>o.id===order.id).status,'In stitching');assert.ok(saved.employees.every(e=>e.pinHash&&!e.pin))})
 }finally{processHandle.kill();await new Promise(r=>processHandle.once('exit',r));if(path.dirname(directory)===os.tmpdir()&&path.basename(directory).startsWith('atelier-test-'))fs.rmSync(directory,{recursive:true,force:true})}})

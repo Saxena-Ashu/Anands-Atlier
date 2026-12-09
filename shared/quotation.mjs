@@ -18,7 +18,7 @@ export function validateOutfitItems(items){
   if(!Number.isInteger(quantity)||quantity<1||quantity>9999)fail(`Enter a whole quantity between 1 and 9999 for item ${index+1}.`);
   if(item.rate===''||item.rate==null||!Number.isFinite(rate)||rate<0||!Number.isSafeInteger(cents)||Math.abs(rate*100-cents)>0.00001)fail(`Enter a valid price with up to two decimal places for item ${index+1}.`);
   const line=quantity*cents;if(!Number.isSafeInteger(line)||!Number.isSafeInteger(total+line))fail('The quotation amount is too large.');total+=line;
-  return {id,description,quantity,rate:cents/100,amount:line/100,...validateMeasurements(item.measurements===undefined?{}:item.measurements,item.measurementUnit??'in')};
+  return {id,description,quantity,rate:cents/100,amount:line/100,measurementCategory:['shirts','pants','other'].includes(item.measurementCategory)?item.measurementCategory:undefined,...validateMeasurements(item.measurements===undefined?{}:item.measurements,item.measurementUnit??'in')};
  });
  if(total<=0)fail('The quotation total must be greater than zero.');
  return {outfitItems,amount:total/100,garment:outfitItems.map(i=>i.description+(i.quantity>1?` × ${i.quantity}`:'')).join(', ').slice(0,500)};

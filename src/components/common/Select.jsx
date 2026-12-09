@@ -38,7 +38,7 @@ export default function Select({children,className='',onChange,onKeyDown,onBlur,
   setPopup(null);node.focus();
  }
  function keydown(event){
-  onKeyDown?.(event);if(event.defaultPrevented)return;
+  onKeyDown?.(event);if(event.defaultPrevented||native)return;
   if(event.key==='Escape'&&popup){event.preventDefault();event.stopPropagation();setPopup(null);return}
   if(event.key==='Tab'){setPopup(null);return}
   if(event.key===' '&&popup&&search.current.text&&Date.now()-search.current.at<700){event.preventDefault();search.current={text:search.current.text+' ',at:Date.now()};return}
@@ -56,6 +56,7 @@ export default function Select({children,className='',onChange,onKeyDown,onBlur,
    const query=search.current.text.toLowerCase();const index=popup.options.findIndex(o=>!o.disabled&&o.search.toLowerCase().startsWith(query));if(index>=0)setPopup({...popup,active:index});
   }
  }
+ const native=typeof window!=='undefined'&&window.matchMedia('(any-pointer: coarse)').matches;
  const isOpen=!!popup;
  useEffect(()=>{
   if(!isOpen)return;
@@ -67,5 +68,5 @@ export default function Select({children,className='',onChange,onKeyDown,onBlur,
  },[isOpen]);
  const active=popup?.active;
  useEffect(()=>{if(active!==undefined)menu.current?.querySelector(`[data-index="${active}"]`)?.scrollIntoView({block:'nearest'})},[active]);
- return <><style>{styles}</style><select {...props} ref={control} disabled={disabled} className={'atelier-select '+className} aria-expanded={isOpen} aria-controls={isOpen?id:undefined} aria-activedescendant={isOpen?`${id}-${popup.active}`:undefined} onMouseDown={e=>e.preventDefault()} onClick={e=>{e.preventDefault();if(popup)setPopup(null);else open()}} onKeyDown={keydown} onBlur={e=>{setPopup(null);onBlur?.(e)}} onChange={onChange}>{children}</select>{popup&&createPortal(<div ref={menu} id={id} role="listbox" aria-label={popup.label} className="atelier-select-menu" style={popup.position} onMouseDown={e=>e.preventDefault()}>{popup.options.length?popup.options.map((option,index)=><div key={index} id={`${id}-${index}`} role="option" aria-selected={option.value===popup.selected} aria-disabled={option.disabled||undefined} data-index={index} data-active={index===popup.active} className="atelier-select-option" onPointerMove={()=>{if(!option.disabled&&index!==popup.active)setPopup({...popup,active:index})}} onClick={()=>choose(index)}><span>{option.label}</span>{option.value===popup.selected&&<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>}</div>):<div className="atelier-select-empty">No options available</div>}</div>,document.body)}</>;
+ return <><style>{styles}</style><select {...props} ref={control} disabled={disabled} className={'atelier-select '+className} aria-expanded={isOpen} aria-controls={isOpen?id:undefined} aria-activedescendant={isOpen?`${id}-${popup.active}`:undefined} onMouseDown={e=>{if(!native)e.preventDefault()}} onClick={e=>{if(native)return;e.preventDefault();if(popup)setPopup(null);else open()}} onKeyDown={keydown} onBlur={e=>{setPopup(null);onBlur?.(e)}} onChange={onChange}>{children}</select>{popup&&createPortal(<div ref={menu} id={id} role="listbox" aria-label={popup.label} className="atelier-select-menu" style={popup.position} onMouseDown={e=>e.preventDefault()}>{popup.options.length?popup.options.map((option,index)=><div key={index} id={`${id}-${index}`} role="option" aria-selected={option.value===popup.selected} aria-disabled={option.disabled||undefined} data-index={index} data-active={index===popup.active} className="atelier-select-option" onPointerMove={()=>{if(!option.disabled&&index!==popup.active)setPopup({...popup,active:index})}} onClick={()=>choose(index)}><span>{option.label}</span>{option.value===popup.selected&&<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>}</div>):<div className="atelier-select-empty">No options available</div>}</div>,document.body)}</>;
 }

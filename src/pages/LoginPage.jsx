@@ -28,8 +28,8 @@ export default function LoginPage({
   return <><style>{pageStyles}</style><div className="login-shell"><div className="login-art"><Brand /></div><div className="login-panel"><p>Sign in to your workspace.</p><form onSubmit={e => {
           e.preventDefault();
           perform('login', {
-            username: loginId,
+            username: loginId.trim().toLowerCase(),
             password:pin
           }, setUser);
-        }}><Field label="User ID" autoComplete="username" value={loginId} onChange={e=>setLoginId(e.target.value)} required/><Field label="Password" type="password" value={pin} onChange={e => setPin(e.target.value)} required /><button className="primary full" disabled={busy}>Enter workspace <Icon name="arrow" /></button>{error && <FeedbackMessage>{error}</FeedbackMessage>}</form><button className="text-button" style={{marginTop:20}} onClick={()=>setReset(true)}>Forgot password? Reset through WhatsApp</button><a href="?track=1">Are you a customer? Check your order <Icon name="arrow" size={16} /></a></div></div>{reset&&<ResetPasswordDialog selected={loginId} onClose={()=>setReset(false)}/>}</>;
+        }}><Field label="User ID" autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} value={loginId} onChange={e=>setLoginId(e.target.value)} required/><Field label="Password" type="password" value={pin} onChange={e => setPin(e.target.value)} required /><button className="primary full" disabled={busy}>Enter workspace <Icon name="arrow" /></button>{error && <FeedbackMessage>{error}</FeedbackMessage>}</form><button className="text-button" style={{marginTop:20}} onClick={()=>setReset(true)}>Forgot password? Reset through WhatsApp</button><a href="?track=1">Are you a customer? Check your order <Icon name="arrow" size={16} /></a></div></div>{reset&&<ResetPasswordDialog selected={loginId} onClose={()=>setReset(false)}/>}</>;
 }

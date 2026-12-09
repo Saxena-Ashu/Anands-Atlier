@@ -1,24 +1,15 @@
-// A hosting proxy may close long-running event streams. Fall back to ordinary
-// authenticated reads for the rest of this session instead of reconnecting forever.
+// Stream updates immediately; short authenticated reads also recover buffered proxies.
 export function syncWorkspace({load,onData,onConnection,createSource=()=>new EventSource('/api/events'),schedule=setTimeout,cancel=clearTimeout}){
- let closed=false,polling=false,source,timer;
+ let closed=false,source,timer,loading=false,version=0;
  const receive=data=>{if(!closed){onData(data);onConnection(true)}};
  async function poll(){
-  try{receive(await load())}catch{if(!closed)onConnection(false)}
-  if(!closed)timer=schedule(poll,5000);
+  if(closed||loading)return;
+  loading=true;const before=version;
+  try{const data=await load();if(before===version)receive(data)}catch{if(!closed)onConnection(false)}
+  finally{loading=false;if(!closed)timer=schedule(poll,3000)}
  }
- function fallback(){
-  if(closed||polling)return;
-  polling=true;cancel(timer);source?.close();onConnection(false);void poll();
- }
- try{
-  source=createSource();
-  timer=schedule(fallback,10000);
-  source.onmessage=event=>{
-   if(closed||polling)return;
-   try{const data=JSON.parse(event.data);cancel(timer);receive(data)}catch{fallback()}
-  };
-  source.onerror=fallback;
- }catch{fallback()}
+ function fallback(){if(closed)return;source?.close();source=null;cancel(timer);void poll()}
+ try{source=createSource();source.onmessage=event=>{if(closed)return;try{const data=JSON.parse(event.data);version++;receive(data)}catch{fallback()}};source.onerror=fallback}catch{source=null}
+ void poll();
  return()=>{closed=true;cancel(timer);source?.close()};
 }

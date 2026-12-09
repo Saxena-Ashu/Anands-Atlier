@@ -1,5 +1,5 @@
 import {invoiceMessage,statusMessage} from './notification-text.mjs';
-import { invoicePdf } from './invoice-pdf.mjs';
+import {invoiceNotification} from './invoice-notification.mjs';
 import { whatsappNumber } from './whatsapp/number.mjs';
 import crypto from 'node:crypto';
 import { db, save, flushStorage, storageError } from './database.mjs';
@@ -33,7 +33,7 @@ export function queueNotification(order,event,changedOutfits){
   const to=whatsappNumber(order.phone);if(!to)return null;
   let detail,expiresAt,route;
   if(event==='Design references requested'){
-    route='?reference='+order.uploadToken;expiresAt=new Date(new Date(order.created).getTime()+7*86400000).toISOString();
+    route='?reference='+order.uploadToken;expiresAt=order.uploadExpiresAt||new Date(new Date(order.created).getTime()+7*86400000).toISOString();
     detail=`Please share your reference designs and suggestions for ${order.garment}.`;
   }else if(invoiceEvents.includes(event)&&order.invoice){
     return enqueue({store:order.store,to,event,orderId:order.id,text:invoiceMessage(order,event,publicAppUrl())});
@@ -47,7 +47,7 @@ export function queueOffer({offer,store,to,customer,persist=true}){
   const route='?offer='+offer.id;
   return enqueue({store,to,event:'Offer shared',offerId:offer.id,route,expiresAt:offer.until?new Date(offer.until+'T23:59:59+05:30').toISOString():undefined,text:`Hello ${customer},\n\n${offer.title}\n${offer.description}${offer.until?'\nValid through '+offer.until:''}\n\nAnand’s Atelier`},persist);
 }
-export function recoverQueue(){for(const message of db.messages||[])if(message.state==='sending'){message.state='needs_review';message.error='The app restarted before the send was confirmed. Check the WhatsApp chat before retrying.'}save()}
+export function recoverQueue(){for(const message of db.messages||[])if(message.state==='sending'){if(message.stage==='preparing_pdf'){message.state='queued';delete message.error}else{message.state='needs_review';message.error='The app restarted before the send was confirmed. Check the WhatsApp chat before retrying.'}}save()}
 const inFlight=new Map();
 export function sendNotificationNow(message){
  if(inFlight.has(message.id))return inFlight.get(message.id);
@@ -76,23 +76,15 @@ async function deliverNotification(message) {
       save();publish();return;
     }
     if(storageError())return;
-    message.state='sending';save();publish();
+    message.state='sending';message.stage='preparing_pdf';save();publish();
     try {
       await flushStorage();
       let caption = message.text + (message.route && publicAppUrl() ? '\n\n' + link(message.route) : '');
       let document;
-      if (invoiceEvents.includes(message.event)) {
-        if (!order?.invoice) throw new Error('No issued invoice exists for this message.');
-        if(message.event!=='Payment reminder'){
-        const pdf = await invoicePdf(order.invoice);
-        document = {
-          base64: pdf.toString('base64'),
-          mimetype: 'application/pdf',
-          filename: 'Anands-Atelier-' + order.invoice.number.replace(/[^a-z0-9_-]/gi, '-') + '.pdf'
-        };
-        }
-        caption = invoiceMessage(order,message.event,publicAppUrl());
+      if(invoiceEvents.includes(message.event)){
+        const content=await invoiceNotification(order,message.event,publicAppUrl());caption=content.caption;document=content.document;
       }
+      message.stage='sending';await save();
       message.providerId = await whatsapp.send(message.store, document ? message.id + '-pdf' : message.id, whatsappNumber(message.to), caption, document, {bulk:message.event==='Offer shared'});
       message.state = 'accepted';
       message.acceptedAt = new Date().toISOString();

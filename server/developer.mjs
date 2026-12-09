@@ -54,7 +54,7 @@ export function createDeveloperRoutes({db,save,broadcast,clean,verifyPin,hashPin
   if(url.pathname==='/api/developer/erase'&&req.method==='POST'){
    if(!verifyPin(body.currentPassword,user.pinHash)||body.confirm!=='ERASE BUSINESS DATA')reject('Enter your password and the exact confirmation phrase',400);
    for(const e of db.employees)if(!['Owner','Developer'].includes(e.role))revokeAccountSessions(e.id);
-   db.employees=db.employees.filter(e=>['Owner','Developer'].includes(e.role)&&!e.deletedAt);for(const key of ['stores','orders','offers','activity','messages','attendance','expenses','purchases','suppliers'])db[key]=[];db.invoiceSequences={};broadcast();audit(user,'Erased business records; admin and developer accounts retained');send(200,{ok:true});return true;
+   db.employees=db.employees.filter(e=>['Owner','Developer'].includes(e.role)&&!e.deletedAt);for(const key of ['stores','orders','offers','activity','messages','attendance','expenses','purchases','suppliers','employeeLedger'])db[key]=[];db.invoiceSequences={};broadcast();audit(user,'Erased business records; admin and developer accounts retained');send(200,{ok:true});return true;
   }
   reject('Not found',404);
  };

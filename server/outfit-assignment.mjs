@@ -60,7 +60,7 @@ export function splitWorkFee(order,body,user){
  }
 }
 export function saveOutfitWork(order,body,user,employees){
- if(!['Owner','Cashier','Tailor','Karigar'].includes(user.role))fail('Access denied',403);
+ if(!['Owner','Cashier','Tailor'].includes(user.role))fail('Access denied',403);
  if(user.role!=='Owner'&&order.store!==user.store)fail('Access denied',403);
  if(!order.invoice)fail('Generate the final bill before assigning outfits',409);
  if(Object.keys(body).some(key=>!['id','action','rows','assignAll'].includes(key)))fail('Only outfit assignments and progress can be saved here');

@@ -11,7 +11,7 @@ if(storageType==='json'&&process.env.NODE_ENV==='production')throw Error('Produc
 const dir=path.resolve(process.env.DATA_DIR||'data'),file=path.join(dir,'atelier.json');
 const storage=storageType==='mongodb'?await connectMongoStorage(process.env.MONGODB_URI,process.env.MONGODB_DB||'anands_atelier'):null;
 export const db=storage?storage.state:fs.existsSync(file)?JSON.parse(fs.readFileSync(file,'utf8')):{};
-for(const key of ['stores','employees','orders','offers','activity','messages','attendance','expenses','purchases','suppliers'])db[key]??=[];
+for(const key of ['stores','employees','orders','offers','activity','messages','attendance','expenses','purchases','suppliers','employeeLedger'])db[key]??=[];
 // Bootstrap the requested login only on an empty installation. Never reset an
 // existing password, recreate a renamed account, or import local business data.
 if(!db.employees.length)db.employees.push({id:'developer',name:'Developer',username:'Developer',role:'Developer',store:'all',pinHash:hashPin(process.env.DEVELOPER_PASSWORD||'Dev@123')});

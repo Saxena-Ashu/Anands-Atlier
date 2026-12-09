@@ -32,3 +32,5 @@ export function customerHistory(history=[]){
 export function customerOutfits(order){
  return outfitProgress(order).map(item=>({...item,status:customerStatus(item.status),history:customerHistory(item.history)}));
 }
+
+export const isOrderClosed=order=>Boolean(order.invoice)&&order.status==='Delivered'&&Math.round(Number(order.paid||0)*100)>=Math.round(Number(order.amount||order.invoice.total||0)*100);

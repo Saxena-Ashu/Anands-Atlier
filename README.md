@@ -54,6 +54,17 @@ This keeps API calls, HttpOnly login cookies, images, payment QR codes and Serve
 4. Create a quotation and restart Render; verify the record remains in MongoDB.
 5. Open Stores and connect WhatsApp before testing delivery to a number you control. The bundled gateway starts automatically.
 
+## Payments, staff ledgers and production
+
+- Each outfit has Shirts / Coats, Pants and Other measurement presets, extra measurement choices and custom fields. Quotation measurements are saved in inches; existing measurements are converted when saved.
+- Customer design links can be resent from the order. Resending renews the link for seven days and invalidates the previous link. Customers can select up to five images together, with a combined 4 MB limit.
+- Bill generation, subsequent receipts and full settlement queue a PDF through the store's WhatsApp account. Reminders contain payment totals only. A connected store account and a working Chromium installation are required for PDF delivery.
+- Live event streams are backed by authenticated reads every three seconds when a hosting proxy buffers or drops the stream. Karigars can view their work and ledger but cannot change work status.
+- Delivered, fully paid orders display Closed. Production history continues to record Delivered.
+- Customer receipts feed Payment In. Work-fee settlements and employee payments feed Payment Out without separate editable copies. Historical payments without a known method show Unrecorded.
+- Owners can settle up to 100 selected work fees together. All balances are validated before any change; retries do not double-pay.
+- Employee & karigar ledgers show amounts due, payments and running balances. Owners can record wages, other dues and payments; other users see only their own ledger. Settle order work fees through Karigar order payments.
+
 ## Run locally
 
 ```powershell

@@ -1,3 +1,6 @@
+export const measurementPresets={shirts:['Length','Shoulders','Chest','Waist','Hip','Sleeve Length','Bisap','Fourarm','Neck'],pants:['Length','Waist','Hip','Thai','Knee','Bottom','Half U','Full Body','Knee length'],other:[]};
+export const extraMeasurements=['Half Front','Half Back','Cross Back','Cross Front','Full Front','Full Back','Arm Hole'];
+export const measurementCategory=description=>/pant|trouser|pyjama/i.test(description||'')?'pants':/shirt|coat|jacket/i.test(description||'')?'shirts':'other';
 export const measurementUnits={in:{label:'Inches',symbol:'in',mm:25.4},cm:{label:'Centimetres',symbol:'cm',mm:10},mm:{label:'Millimetres',symbol:'mm',mm:1},ft:{label:'Feet',symbol:'ft',mm:304.8}};
 export const measurementFields=['Chest','Waist','Hip','Shoulder','Sleeve','Length','Neck','Bicep','Wrist','Armhole','Across back','Front length','Back length','Bust','Under bust','Blouse length','Waist to hip','Inseam','Outseam','Thigh','Knee','Ankle'];
 export function convertMeasurements(values,from,to){if(!measurementUnits[from]||!measurementUnits[to])throw Error('Unsupported measurement unit');return Object.fromEntries(Object.entries(values).map(([key,value])=>[key,value===''?'':Math.round(Number(value)*measurementUnits[from].mm/measurementUnits[to].mm*1000000)/1000000]))}

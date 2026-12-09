@@ -1,3 +1,4 @@
+import StaffLedgerPage from './pages/StaffLedgerPage';
 import LoginApprovalsNotice from './components/dashboard/LoginApprovalsNotice';
 import {flushSync} from 'react-dom';
 import ExpensesPage from './pages/ExpensesPage';
@@ -109,6 +110,7 @@ function AtelierApp() {
     setError('');
     try {
       const r = await api(path, body);
+      if(user&&path!=='logout'&&path!=='login'&&user.role!=='Developer'&&!user.mustChangePassword)void api('data').then(setData).catch(()=>{});
       done?.(r);
       return r;
     } catch (e) {
@@ -129,7 +131,7 @@ function AtelierApp() {
       }else update();
     });
   }}><Field label="Your unique tracking number" placeholder="Your 16-character order code" value={track} onChange={e => setTrack(e.target.value)} required /><button className="primary full" disabled={busy}>Check my order <Icon name="arrow" /></button>{error && <FeedbackMessage>{error}</FeedbackMessage>}</form>;
-  const trackForm=<>{trackingLookup}{result && <div className="tracking-result"><span className="eyebrow">CRAFTED WITH CARE</span><h2>{result.garment}</h2><Status value={result.status} /><p>{result.store} · Expected {date(result.due)}</p><CustomerJourney key={trackedCode+result.status} status={result.status} garment={result.garment} outfits={result.outfits} history={result.history} customerView/></div>}</>;
+  const trackForm=<>{trackingLookup}{result && <div className="tracking-result"><span className="eyebrow">CRAFTED WITH CARE</span><h2>{result.garment}</h2><Status value={result.lifecycleStatus||result.status} /><p>{result.store} · Expected {date(result.due)}</p><CustomerJourney key={trackedCode+result.status} status={result.status} garment={result.garment} outfits={result.outfits} history={result.history} customerView/></div>}</>;
   if(params.has('invoice'))return <InvoicePage token={params.get('invoice')}/>;
   if (params.has('offer')) return <PublicOfferPage id={params.get('offer')} />;
   if (upload) return <ReferenceUploadPage user={user} data={data} team={team} pin={pin} setPin={setPin} loginId={loginId} setLoginId={setLoginId} error={error} setError={setError} busy={busy} perform={perform} setUser={setUser} trackForm={trackForm} upload={upload} notify={notify} toast={toast} />;
@@ -145,14 +147,14 @@ function AtelierApp() {
     approvals = orders.filter(o => o.status === 'Awaiting approval'),
     ready = orders.filter(o => o.status === 'Ready for delivery'),
     balance = orders.reduce((s, o) => s + o.amount - o.paid, 0);
-  const nav = [['WORKSPACE', [['Overview', 'grid'], ['Orders', 'orders'], ['Quotations', 'bill'], ['Customers', 'users'], ['Billing & payments', 'wallet']]], ['MANAGEMENT', [['Stores', 'store'], ['Attendance', 'users'], ['Karigar order payments', 'wallet'], ['Expenses', 'wallet'], ['Team & access', 'users'], ['Offers & campaigns', 'tag']]]];
+  const nav = [['WORKSPACE', [['Overview', 'grid'], ['Orders', 'orders'], ['Quotations', 'bill'], ['Customers', 'users'], ['Billing & payments', 'wallet']]], ['MANAGEMENT', [['Stores', 'store'], ['Attendance', 'users'], ['Karigar order payments', 'wallet'], ['Expenses', 'wallet'], ['Team & access', 'users'], ['Employee & karigar ledgers','wallet'], ['Offers & campaigns', 'tag']]]];
   const openOrder = o => {
       setSelected(o.id);
       setModal('order');
       setError('');
     },
     current = data.orders.find(o => o.id === selected);
-  const table = (rows, compact = false, emptyMessage = 'No orders here yet. Create a quotation to begin.') => <div className="table-wrap"><table><thead><tr><th>ORDER / CUSTOMER</th><th>GARMENT</th><th>STORE</th><th>STATUS</th><th>DELIVERY</th>{!compact && !['Tailor','Karigar'].includes(user.role) && <th>{page==='Quotations'?'QUOTATION AMOUNT':'AMOUNT'}</th>}<th /></tr></thead><tbody>{rows.map(o => <tr key={o.id} className={'urgency-row '+(deliveryUrgency(o.due,o.status==='Delivered')?.tone||'')} onClick={() => openOrder(o)} tabIndex="0" onKeyDown={e => e.key === 'Enter' && openOrder(o)}><td><div className="customer-cell"><span className={'avatar color-' + o.customer.length % 4}>{o.customer.split(' ').map(n => n[0]).slice(0, 2).join('')}</span><div><strong>{o.customer}</strong><small>#{o.id}</small></div></div></td><td>{o.garment}</td><td><span className="store-label">{data.stores.find(s => s.id === o.store)?.name}</span></td><td>{page==='Quotations'?<span className="role-pill">{o.invoice?'Billed · locked':'Awaiting billing'}</span>:<Status value={o.status}/>}</td><td className="date-cell"><DeliveryMark due={o.due} completed={o.status==='Delivered'}/></td>{!compact && !['Tailor','Karigar'].includes(user.role) && <td><strong>{money(page==='Quotations'?(o.quotationAmount??o.amount):o.amount)}</strong></td>}<td><Icon name="chevron" size={16} /></td></tr>)}</tbody></table>{!rows.length && <div className="empty">{emptyMessage}</div>}</div>;
+  const table = (rows, compact = false, emptyMessage = 'No orders here yet. Create a quotation to begin.') => <div className="table-wrap"><table><thead><tr><th>ORDER / CUSTOMER</th><th>GARMENT</th><th>STORE</th><th>STATUS</th><th>DELIVERY</th>{!compact && !['Tailor','Karigar'].includes(user.role) && <th>{page==='Quotations'?'QUOTATION AMOUNT':'AMOUNT'}</th>}<th /></tr></thead><tbody>{rows.map(o => <tr key={o.id} className={'urgency-row '+(deliveryUrgency(o.due,o.status==='Delivered')?.tone||'')} onClick={() => openOrder(o)} tabIndex="0" onKeyDown={e => e.key === 'Enter' && openOrder(o)}><td><div className="customer-cell"><span className={'avatar color-' + o.customer.length % 4}>{o.customer.split(' ').map(n => n[0]).slice(0, 2).join('')}</span><div><strong>{o.customer}</strong><small>#{o.id}</small></div></div></td><td>{o.garment}</td><td><span className="store-label">{data.stores.find(s => s.id === o.store)?.name}</span></td><td>{page==='Quotations'?<span className="role-pill">{o.invoice?'Billed · locked':'Awaiting billing'}</span>:<Status value={o.lifecycleStatus||o.status}/>}</td><td className="date-cell"><DeliveryMark due={o.due} completed={o.status==='Delivered'}/></td>{!compact && !['Tailor','Karigar'].includes(user.role) && <td><strong>{money(page==='Quotations'?(o.quotationAmount??o.amount):o.amount)}</strong></td>}<td><Icon name="chevron" size={16} /></td></tr>)}</tbody></table>{!rows.length && <div className="empty">{emptyMessage}</div>}</div>;
   const workspace = {
     user,
     data,
@@ -210,6 +212,7 @@ function AtelierApp() {
 {page === 'Expenses' && isManager && <ExpensesPage />}
 {page === 'Team & access' && <TeamPage />}
 {page === 'Offers & campaigns' && <OffersPage />}
+{page === 'Employee & karigar ledgers' && <StaffLedgerPage/>}
 </main></div>
 <LoginApprovalsNotice key={user.id}/>
 {modal === 'new' && <QuotationDialog />}

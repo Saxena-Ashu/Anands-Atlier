@@ -38,7 +38,7 @@ export function Brand() {
 export function Status({
   value
 }) {
-  const index=stages.indexOf(value),tone=index>1?index-1:index;
+  const index=stages.indexOf(value==='Closed'?'Delivered':value),tone=index>1?index-1:index;
   return <span className={'status status-' + tone}><i />{value}</span>;
 }
 export function Modal({
